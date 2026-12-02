@@ -6,11 +6,15 @@ import {
   Copy,
   Download,
   FileCode2,
+  GitCompare,
   Loader2,
   Share2,
   Terminal,
+  X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
+import { parseGitHubInput } from "@/lib/github";
 import type { GitWrapData, ToneMode } from "@/lib/types";
 import { cn, formatNumber, formatShortNumber, getSlideComment } from "@/lib/utils";
 
@@ -125,12 +129,16 @@ function renderDiffBar(percentage: number): string {
 }
 
 export function SummaryCardSlide({ data, mode }: SlideProps) {
+  const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
   const [artifactMode, setArtifactMode] = useState<ArtifactMode>("ide");
   const [themeId, setThemeId] = useState<SyntaxThemeId>("obsidian");
   const [format, setFormat] = useState<CardFormat>("9:16");
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [diffModalOpen, setDiffModalOpen] = useState(false);
+  const [opponentInput, setOpponentInput] = useState("");
+  const [opponentError, setOpponentError] = useState<string | null>(null);
 
   const theme = SYNTAX_THEMES[themeId];
   const proxiedAvatar = `/api/avatar?url=${encodeURIComponent(data.user.avatarUrl)}`;
@@ -612,7 +620,7 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
           <span>{exporting ? "rendering 3x png..." : "download_png()"}</span>
         </button>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           <button
             type="button"
             onClick={handleCopyLink}
@@ -631,6 +639,18 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
             <span>README.md</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              setOpponentError(null);
+              setDiffModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-1.5 text-[11px] font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+          >
+            <GitCompare className="h-3 w-3" />
+            <span>Challenge</span>
+          </button>
+
           <a
             href={xShareHref}
             target="_blank"
@@ -642,6 +662,69 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
           </a>
         </div>
       </div>
+
+      {/* Challenge / Diff Modal */}
+      {diffModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-lg border border-white/15 bg-zinc-950 p-4 font-mono shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2 text-xs">
+              <span className="flex items-center gap-1.5 text-cyan-400">
+                <GitCompare className="h-3.5 w-3.5" />
+                git diff @{data.user.login}..opponent
+              </span>
+              <button
+                type="button"
+                onClick={() => setDiffModalOpen(false)}
+                aria-label="Close modal"
+                className="text-slate-500 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = parseGitHubInput(opponentInput);
+                if (!parsed) {
+                  setOpponentError("// ERR: Enter a valid GitHub handle or URL.");
+                  return;
+                }
+                setDiffModalOpen(false);
+                router.push(
+                  `/diff/${encodeURIComponent(data.user.login)}/${encodeURIComponent(parsed)}?year=${data.year}`
+                );
+              }}
+              className="space-y-3"
+            >
+              <label className="block text-[11px] text-slate-400">
+                Enter opponent&apos;s GitHub handle or URL:
+              </label>
+              <input
+                type="text"
+                value={opponentInput}
+                onChange={(e) => {
+                  setOpponentInput(e.target.value);
+                  if (opponentError) setOpponentError(null);
+                }}
+                placeholder="e.g. @leerob or github.com/shadcn"
+                className="w-full rounded-md border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:border-cyan-400/50 focus:outline-none"
+                autoFocus
+              />
+              {opponentError && (
+                <p className="text-[11px] text-rose-400">{opponentError}</p>
+              )}
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-400 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-cyan-300"
+              >
+                <GitCompare className="h-3.5 w-3.5" />
+                <span>Run git diff</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

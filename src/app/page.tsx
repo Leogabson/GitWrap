@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, GitBranch, Terminal } from "lucide-react";
+import { ArrowRight, GitBranch, GitCompare, Terminal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoadingTerminal } from "@/components/LoadingTerminal";
@@ -10,10 +10,17 @@ import type { SupportedYear } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const SAMPLE_PROFILES = ["torvalds", "shadcn", "leerob"] as const;
+const SAMPLE_DIFFS: Array<[string, string]> = [
+  ["shadcn", "leerob"],
+  ["torvalds", "shadcn"],
+];
 
 export default function HomePage() {
   const router = useRouter();
+  const [tab, setTab] = useState<"wrap" | "diff">("wrap");
   const [input, setInput] = useState("");
+  const [userA, setUserA] = useState("");
+  const [userB, setUserB] = useState("");
   const [year, setYear] = useState<SupportedYear>(2026);
   const [error, setError] = useState<string | null>(null);
   const [loadingUser, setLoadingUser] = useState<string | null>(null);
@@ -31,9 +38,29 @@ export default function HomePage() {
     router.push(`/wrap/${encodeURIComponent(parsed)}?year=${year}`);
   };
 
+  const launchDiff = (rawA: string, rawB: string) => {
+    const parsedA = parseGitHubInput(rawA);
+    const parsedB = parseGitHubInput(rawB);
+    if (!parsedA || !parsedB) {
+      setError(
+        "// ERR: Enter two valid GitHub usernames or profile URLs to run git diff."
+      );
+      return;
+    }
+    setError(null);
+    setLoadingUser(`${parsedA}..${parsedB}`);
+    router.push(
+      `/diff/${encodeURIComponent(parsedA)}/${encodeURIComponent(parsedB)}?year=${year}`
+    );
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    launchWrap(input);
+    if (tab === "wrap") {
+      launchWrap(input);
+    } else {
+      launchDiff(userA, userB);
+    }
   };
 
   if (loadingUser) {
@@ -83,11 +110,11 @@ export default function HomePage() {
           Paste any GitHub profile URL or handle to generate an IDE-styled
           year-in-review with <code className="font-mono text-cyan-400">--hype</code>{" "}
           &amp; <code className="font-mono text-amber-400">--roast</code> modes,
-          plus exportable <code className="font-mono text-emerald-400">neofetch</code>{" "}
-          and <code className="font-mono text-emerald-400">git diff</code> cards.
+          or compare two devs head-to-head with{" "}
+          <code className="font-mono text-emerald-400">git diff</code>.
         </motion.p>
 
-        {/* Terminal Command Input */}
+        {/* Terminal Mode Tabs + Command Input */}
         <motion.form
           onSubmit={handleSubmit}
           initial={{ opacity: 0, y: 16 }}
@@ -95,67 +122,174 @@ export default function HomePage() {
           transition={{ duration: 0.45, delay: 0.2 }}
           className="mt-9 w-full overflow-hidden rounded-lg border border-white/10 bg-zinc-950/95 shadow-2xl"
         >
-          {/* Editor tab bar */}
-          <div className="flex items-center justify-between border-b border-white/10 bg-zinc-900/60 px-3.5 py-2 font-mono text-[11px] text-slate-400">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span>gitwrap.cli.ts</span>
-            </div>
-            <span className="text-slate-500">utf-8</span>
-          </div>
-
-          <div className="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center">
-            <div className="flex flex-1 items-center gap-2.5 px-2.5">
-              <span className="font-mono text-sm font-bold text-emerald-400">
-                $
-              </span>
-              <GitBranch className="h-4 w-4 shrink-0 text-cyan-400" />
-              <input
-                type="text"
-                value={input}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  if (error) setError(null);
-                }}
-                placeholder="github.com/torvalds or @shadcn"
-                aria-label="GitHub profile URL or username"
-                className="w-full bg-transparent py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
-                autoFocus
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-1 sm:px-0">
-              <div
-                role="group"
-                aria-label="Select year"
-                className="inline-flex rounded-md border border-white/10 bg-zinc-900 p-0.5"
-              >
-                {SUPPORTED_YEARS.map((y) => (
-                  <button
-                    key={y}
-                    type="button"
-                    onClick={() => setYear(y)}
-                    className={cn(
-                      "rounded px-2.5 py-1.5 font-mono text-xs font-semibold transition-colors",
-                      year === y
-                        ? "bg-zinc-800 text-amber-400"
-                        : "text-zinc-500 hover:text-zinc-300"
-                    )}
-                  >
-                    {y}
-                  </button>
-                ))}
-              </div>
-
+          {/* Editor tab bar with git wrap | git diff */}
+          <div className="flex items-center justify-between border-b border-white/10 bg-zinc-900/60 px-2.5 py-1.5 font-mono text-[11px] text-slate-400">
+            <div className="flex items-center gap-1">
               <button
-                type="submit"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-emerald-500 px-4 py-2.5 font-mono text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.99] sm:flex-initial"
+                type="button"
+                onClick={() => {
+                  setTab("wrap");
+                  setError(null);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors",
+                  tab === "wrap"
+                    ? "bg-zinc-950 text-emerald-400 border border-white/10"
+                    : "text-slate-500 hover:text-slate-300"
+                )}
               >
-                <span>run gitwrap</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <GitBranch className="h-3 w-3" />
+                <span>git wrap</span>
+                <span className="hidden text-[10px] text-slate-500 sm:inline">
+                  (Single)
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("diff");
+                  setError(null);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors",
+                  tab === "diff"
+                    ? "bg-zinc-950 text-cyan-400 border border-white/10"
+                    : "text-slate-500 hover:text-slate-300"
+                )}
+              >
+                <GitCompare className="h-3 w-3" />
+                <span>git diff</span>
+                <span className="hidden text-[10px] text-slate-500 sm:inline">
+                  (Compare 2 Devs)
+                </span>
               </button>
             </div>
+            <span className="hidden text-slate-500 sm:inline">utf-8</span>
           </div>
+
+          {tab === "wrap" ? (
+            <div className="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-center gap-2.5 px-2.5">
+                <span className="font-mono text-sm font-bold text-emerald-400">
+                  $
+                </span>
+                <GitBranch className="h-4 w-4 shrink-0 text-cyan-400" />
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="github.com/torvalds or @shadcn"
+                  aria-label="GitHub profile URL or username"
+                  className="w-full bg-transparent py-2 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 px-1 sm:px-0">
+                <div
+                  role="group"
+                  aria-label="Select year"
+                  className="inline-flex rounded-md border border-white/10 bg-zinc-900 p-0.5"
+                >
+                  {SUPPORTED_YEARS.map((y) => (
+                    <button
+                      key={y}
+                      type="button"
+                      onClick={() => setYear(y)}
+                      className={cn(
+                        "rounded px-2.5 py-1.5 font-mono text-xs font-semibold transition-colors",
+                        year === y
+                          ? "bg-zinc-800 text-amber-400"
+                          : "text-zinc-500 hover:text-zinc-300"
+                      )}
+                    >
+                      {y}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-emerald-500 px-4 py-2.5 font-mono text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.99] sm:flex-initial"
+                >
+                  <span>run gitwrap</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5 p-2.5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex items-center gap-2 rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2">
+                  <span className="font-mono text-[10px] font-bold text-cyan-400">
+                    base
+                  </span>
+                  <input
+                    type="text"
+                    value={userA}
+                    onChange={(e) => {
+                      setUserA(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="@userA"
+                    aria-label="Base GitHub username"
+                    className="w-full bg-transparent font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-2 rounded-md border border-white/10 bg-zinc-900/60 px-3 py-2">
+                  <span className="font-mono text-[10px] font-bold text-emerald-400">
+                    head
+                  </span>
+                  <input
+                    type="text"
+                    value={userB}
+                    onChange={(e) => {
+                      setUserB(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="@userB"
+                    aria-label="Head GitHub username"
+                    className="w-full bg-transparent font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  role="group"
+                  aria-label="Select year"
+                  className="inline-flex rounded-md border border-white/10 bg-zinc-900 p-0.5"
+                >
+                  {SUPPORTED_YEARS.map((y) => (
+                    <button
+                      key={y}
+                      type="button"
+                      onClick={() => setYear(y)}
+                      className={cn(
+                        "rounded px-2.5 py-1.5 font-mono text-xs font-semibold transition-colors",
+                        year === y
+                          ? "bg-zinc-800 text-amber-400"
+                          : "text-zinc-500 hover:text-zinc-300"
+                      )}
+                    >
+                      {y}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-cyan-400 px-4 py-2.5 font-mono text-xs font-bold text-zinc-950 transition hover:bg-cyan-300 active:scale-[0.99] sm:flex-initial"
+                >
+                  <GitCompare className="h-3.5 w-3.5" />
+                  <span>Run git diff</span>
+                </button>
+              </div>
+            </div>
+          )}
         </motion.form>
 
         {error && (
@@ -172,16 +306,27 @@ export default function HomePage() {
           className="mt-6 flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-slate-500"
         >
           <span>{`// samples:`}</span>
-          {SAMPLE_PROFILES.map((handle) => (
-            <button
-              key={handle}
-              type="button"
-              onClick={() => launchWrap(handle)}
-              className="rounded-md border border-white/10 bg-zinc-950 px-3 py-1 text-cyan-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
-            >
-              @{handle}
-            </button>
-          ))}
+          {tab === "wrap"
+            ? SAMPLE_PROFILES.map((handle) => (
+                <button
+                  key={handle}
+                  type="button"
+                  onClick={() => launchWrap(handle)}
+                  className="rounded-md border border-white/10 bg-zinc-950 px-3 py-1 text-cyan-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
+                >
+                  @{handle}
+                </button>
+              ))
+            : SAMPLE_DIFFS.map(([a, b]) => (
+                <button
+                  key={`${a}-${b}`}
+                  type="button"
+                  onClick={() => launchDiff(a, b)}
+                  className="rounded-md border border-white/10 bg-zinc-950 px-3 py-1 text-cyan-400 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
+                >
+                  {a} vs {b}
+                </button>
+              ))}
         </motion.div>
       </div>
     </main>
