@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowRight, GitBranch, GitCompare } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { GitwrapLogo } from "@/components/GitwrapLogo";
 import { LoadingTerminal } from "@/components/LoadingTerminal";
 import { parseGitHubInput, SUPPORTED_YEARS } from "@/lib/github";
@@ -18,13 +18,14 @@ const SAMPLE_DIFFS: Array<[string, string]> = [
 
 export default function HomePage() {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [tab, setTab] = useState<"wrap" | "diff">("wrap");
   const [input, setInput] = useState("");
   const [userA, setUserA] = useState("");
   const [userB, setUserB] = useState("");
   const [year, setYear] = useState<SupportedYear>(2026);
   const [error, setError] = useState<string | null>(null);
-  const [loadingUser, setLoadingUser] = useState<string | null>(null);
+  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
 
   const launchWrap = (rawValue: string) => {
     const parsed = parseGitHubInput(rawValue);
@@ -35,8 +36,10 @@ export default function HomePage() {
       return;
     }
     setError(null);
-    setLoadingUser(parsed);
-    router.push(`/wrap/${encodeURIComponent(parsed)}?year=${year}`);
+    setPendingTarget(parsed);
+    startTransition(() => {
+      router.push(`/wrap/${encodeURIComponent(parsed)}?year=${year}`);
+    });
   };
 
   const launchDiff = (rawA: string, rawB: string) => {
@@ -49,10 +52,12 @@ export default function HomePage() {
       return;
     }
     setError(null);
-    setLoadingUser(`${parsedA}..${parsedB}`);
-    router.push(
-      `/diff/${encodeURIComponent(parsedA)}/${encodeURIComponent(parsedB)}?year=${year}`
-    );
+    setPendingTarget(`${parsedA}..${parsedB}`);
+    startTransition(() => {
+      router.push(
+        `/diff/${encodeURIComponent(parsedA)}/${encodeURIComponent(parsedB)}?year=${year}`
+      );
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -64,8 +69,8 @@ export default function HomePage() {
     }
   };
 
-  if (loadingUser) {
-    return <LoadingTerminal username={loadingUser} year={year} />;
+  if (isPending && pendingTarget) {
+    return <LoadingTerminal username={pendingTarget} year={year} />;
   }
 
   return (

@@ -62,7 +62,7 @@ export function LoadingTerminal({ username, year }: LoadingTerminalProps) {
             </span>
           </div>
 
-          <div className="h-7 overflow-hidden">
+          <div className="min-h-[2.75rem] overflow-hidden">
             <AnimatePresence mode="wait">
               <motion.div
                 key={lineIndex}
