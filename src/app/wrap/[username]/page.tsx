@@ -20,7 +20,8 @@ export async function generateMetadata({
   const username = parseGitHubInput(decodeURIComponent(rawUsername)) || rawUsername;
   const year = YearSchema.parse(rawYear ?? "2026");
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL || "https://usegitwrap.vercel.app";
   const ogImageUrl = `${baseUrl}/api/og/${encodeURIComponent(username)}?year=${year}`;
 
   return {

@@ -73,7 +73,7 @@ export function ShareBar({
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://gitwrap.dev";
+      : process.env.NEXT_PUBLIC_APP_URL || "https://usegitwrap.vercel.app";
 
   const shareUrl =
     target.kind === "single"

@@ -21,9 +21,22 @@ export async function generateMetadata({
   const userB = parseGitHubInput(decodeURIComponent(rawB)) || rawB;
   const year = YearSchema.parse(rawYear ?? "2026");
 
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL || "https://usegitwrap.vercel.app";
+  const canonicalUrl = `${baseUrl}/diff/${encodeURIComponent(userA)}/${encodeURIComponent(userB)}?year=${year}`;
+
   return {
     title: `git diff @${userA}..@${userB} (${year}) — Gitwrap`,
     description: `Side-by-side ${year} GitHub developer diff between @${userA} and @${userB} on Gitwrap.`,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: `git diff @${userA}..@${userB} (${year}) — Gitwrap`,
+      description: `Side-by-side ${year} GitHub developer diff between @${userA} and @${userB}.`,
+      url: canonicalUrl,
+      type: "website",
+    },
   };
 }
 

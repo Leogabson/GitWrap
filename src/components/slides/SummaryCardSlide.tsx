@@ -200,7 +200,7 @@ export function SummaryCardSlide({
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://gitwrap.dev";
+      : process.env.NEXT_PUBLIC_APP_URL || "https://usegitwrap.vercel.app";
   const shareUrl = `${origin}/wrap/${data.user.login}?year=${data.year}`;
   const ogUrl = `${origin}/api/og/${data.user.login}?year=${data.year}`;
 
