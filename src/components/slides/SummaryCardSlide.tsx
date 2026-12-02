@@ -1,31 +1,46 @@
 "use client";
 
-import { toPng } from "html-to-image";
 import {
   Check,
-  Copy,
-  Download,
+  ChevronDown,
+  ChevronUp,
   FileCode2,
   GitCompare,
-  Loader2,
-  Share2,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { GitwrapLogo } from "@/components/GitwrapLogo";
+import { ShareBar } from "@/components/ShareBar";
 import { parseGitHubInput } from "@/lib/github";
 import type { GitWrapData, ToneMode } from "@/lib/types";
-import { cn, formatNumber, formatShortNumber, getSlideComment } from "@/lib/utils";
+import {
+  cn,
+  formatNumber,
+  formatShortNumber,
+  getSlideComment,
+} from "@/lib/utils";
+
+export type ArtifactMode = "ide" | "neofetch" | "diff";
 
 interface SlideProps {
   data: GitWrapData;
   mode: ToneMode;
+  artifactMode?: ArtifactMode;
+  onArtifactModeChange?: (m: ArtifactMode) => void;
+  selfAwareUnlocked?: boolean;
 }
 
-type ArtifactMode = "ide" | "neofetch" | "diff";
 type SyntaxThemeId = "obsidian" | "tokyo-night" | "matrix" | "monochrome";
 type CardFormat = "9:16" | "1:1";
+type StampId =
+  | "NONE"
+  | "SHIPPED TO PROD"
+  | "LGTM"
+  | "WORKS ON MY MACHINE"
+  | "NO SLEEP"
+  | "SELF-AWARE";
 
 interface SyntaxTheme {
   id: SyntaxThemeId;
@@ -128,17 +143,53 @@ function renderDiffBar(percentage: number): string {
   return "+".repeat(filled) + "-".repeat(total - filled);
 }
 
-export function SummaryCardSlide({ data, mode }: SlideProps) {
+export function SummaryCardSlide({
+  data,
+  mode,
+  artifactMode: controlledArtifact,
+  onArtifactModeChange,
+  selfAwareUnlocked = false,
+}: SlideProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [artifactMode, setArtifactMode] = useState<ArtifactMode>("ide");
+  const [localArtifact, setLocalArtifact] = useState<ArtifactMode>("ide");
+  const artifactMode = controlledArtifact ?? localArtifact;
+  const setArtifactMode = (m: ArtifactMode) => {
+    setLocalArtifact(m);
+    onArtifactModeChange?.(m);
+  };
+
   const [themeId, setThemeId] = useState<SyntaxThemeId>("obsidian");
   const [format, setFormat] = useState<CardFormat>("9:16");
-  const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [opponentInput, setOpponentInput] = useState("");
   const [opponentError, setOpponentError] = useState<string | null>(null);
+
+  // Interactive Heatmap Tooltip
+  const [hoveredDay, setHoveredDay] = useState<{
+    date: string;
+    count: number;
+  } | null>(null);
+
+  // Card Customizer & Stamps
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [showStreak, setShowStreak] = useState(true);
+  const [showTopRepo, setShowTopRepo] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showComment, setShowComment] = useState(true);
+  const [stamp, setStamp] = useState<StampId>(
+    selfAwareUnlocked ? "SELF-AWARE" : "NONE"
+  );
+
+  const availableStamps: StampId[] = [
+    "NONE",
+    "SHIPPED TO PROD",
+    "LGTM",
+    "WORKS ON MY MACHINE",
+    "NO SLEEP",
+    ...(selfAwareUnlocked ? (["SELF-AWARE"] as const) : []),
+  ];
 
   const theme = SYNTAX_THEMES[themeId];
   const proxiedAvatar = `/api/avatar?url=${encodeURIComponent(data.user.avatarUrl)}`;
@@ -153,38 +204,10 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
   const shareUrl = `${origin}/wrap/${data.user.login}?year=${data.year}`;
   const ogUrl = `${origin}/api/og/${data.user.login}?year=${data.year}`;
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2400);
-  };
-
-  const handleDownload = useCallback(async () => {
-    if (!cardRef.current || exporting) return;
-    setExporting(true);
-    try {
-      const dataUrl = await toPng(cardRef.current, {
-        pixelRatio: 3,
-        cacheBust: true,
-      });
-      const link = document.createElement("a");
-      link.download = `gitwrap-${data.user.login}-${data.year}-${artifactMode}.png`;
-      link.href = dataUrl;
-      link.click();
-    } catch {
-      // Ignore silent export failure
-    } finally {
-      setExporting(false);
-    }
-  }, [data.user.login, data.year, artifactMode, exporting]);
-
-  const handleCopyLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast("Copied share URL to clipboard");
-    } catch {
-      // Clipboard unavailable
-    }
-  }, [shareUrl]);
+    setTimeout(() => setToast(null), 2600);
+  }, []);
 
   const handleCopyReadme = useCallback(async () => {
     const markdown = `[![My ${data.year} Gitwrap](${ogUrl})](${shareUrl})`;
@@ -194,12 +217,7 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
     } catch {
       // Clipboard unavailable
     }
-  }, [data.year, ogUrl, shareUrl]);
-
-  const tweetText = encodeURIComponent(
-    `My ${data.year} Gitwrap: ${formatNumber(data.totalContributions)} contributions, ${data.longestStreak.days}-day streak, "${data.archetype.title}".`
-  );
-  const xShareHref = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`;
+  }, [data.year, ogUrl, shareUrl, showToast]);
 
   return (
     <div
@@ -207,8 +225,7 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
       onClick={(e) => e.stopPropagation()}
     >
       {/* Controls Row: Artifact Mode + Syntax Theme + Format */}
-      <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-        {/* Artifact Layout Switcher */}
+      <div className="mb-2 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
         <div
           role="group"
           aria-label="Artifact layout"
@@ -238,7 +255,6 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Syntax Theme Switcher */}
           <div className="flex items-center gap-1">
             {(Object.values(SYNTAX_THEMES) as SyntaxTheme[]).map((t) => (
               <button
@@ -258,7 +274,6 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
             ))}
           </div>
 
-          {/* Format Toggle */}
           <div className="inline-flex rounded border border-white/10 bg-zinc-900 p-0.5">
             {(["9:16", "1:1"] as const).map((fmt) => (
               <button
@@ -279,6 +294,78 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
         </div>
       </div>
 
+      {/* Customize Card Drawer Toggle + Panel */}
+      <div className="mb-2 w-full max-w-[360px] font-mono text-[10px]">
+        <button
+          type="button"
+          onClick={() => setCustomizerOpen((o) => !o)}
+          className="flex w-full items-center justify-between rounded border border-white/10 bg-zinc-900/70 px-2.5 py-1 text-slate-300 transition hover:border-cyan-400/40"
+        >
+          <span className="flex items-center gap-1.5">
+            <SlidersHorizontal className="h-3 w-3 text-cyan-400" />
+            Customize Card &amp; Stamps
+          </span>
+          {customizerOpen ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronDown className="h-3 w-3" />
+          )}
+        </button>
+
+        {customizerOpen && (
+          <div className="mt-1.5 space-y-2 rounded border border-white/10 bg-zinc-900/90 p-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { label: "Streak", val: showStreak, set: setShowStreak },
+                  { label: "Top Repo", val: showTopRepo, set: setShowTopRepo },
+                  { label: "Heatmap", val: showHeatmap, set: setShowHeatmap },
+                  { label: "Comment", val: showComment, set: setShowComment },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => item.set(!item.val)}
+                  className={cn(
+                    "rounded border px-2 py-0.5 transition",
+                    item.val
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-white/10 bg-zinc-950 text-slate-500"
+                  )}
+                >
+                  {item.val ? "✓ " : ""}
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <span className="mb-1 block text-[9px] text-slate-400 uppercase">
+                Dev Stamp
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {availableStamps.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStamp(s)}
+                    className={cn(
+                      "rounded border px-1.5 py-0.5 text-[9px] transition",
+                      stamp === s
+                        ? "border-amber-400/60 bg-amber-500/20 text-amber-300"
+                        : "border-white/10 bg-zinc-950 text-slate-400 hover:text-white"
+                    )}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Exportable Artifact Card */}
       <div
         ref={cardRef}
@@ -289,9 +376,15 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
           format === "1:1" ? "aspect-square max-w-[360px]" : "max-w-[350px]"
         )}
       >
+        {/* Optional Angled Dev Stamp */}
+        {stamp !== "NONE" && (
+          <div className="pointer-events-none absolute right-2.5 top-8 z-10 -rotate-6 rounded border border-amber-400/70 bg-amber-500/15 px-2 py-0.5 text-[8px] font-extrabold tracking-wider text-amber-300 shadow-sm">
+            {stamp}
+          </div>
+        )}
+
         {artifactMode === "ide" && (
           <div className="flex h-full flex-col justify-between p-3.5">
-            {/* Tab Header */}
             <div
               className={cn(
                 "flex items-center justify-between border-b pb-2 text-[10px]",
@@ -302,8 +395,7 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
               <span className={theme.addText}>v{data.year}.0</span>
             </div>
 
-            {/* User + Archetype */}
-            <div className="mt-2.5 flex items-center gap-2.5">
+            <div className="mt-2 flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={proxiedAvatar}
@@ -322,7 +414,12 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
             </div>
 
             {/* Metrics Grid */}
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div
+              className={cn(
+                "mt-2 grid gap-2",
+                showStreak ? "grid-cols-2" : "grid-cols-1"
+              )}
+            >
               <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
                 <span className={cn("text-[9px] uppercase", theme.commentText)}>
                   contributions
@@ -331,18 +428,25 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                   {formatNumber(data.totalContributions)}
                 </p>
               </div>
-              <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
-                <span className={cn("text-[9px] uppercase", theme.commentText)}>
-                  longest_streak
-                </span>
-                <p className={cn("mt-0.5 text-xl font-extrabold", theme.addText)}>
-                  {data.longestStreak.days}d
-                </p>
-              </div>
+              {showStreak && (
+                <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
+                  <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                    longest_streak
+                  </span>
+                  <p className={cn("mt-0.5 text-xl font-extrabold", theme.addText)}>
+                    {data.longestStreak.days}d
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Stack + Top Repo */}
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+            <div
+              className={cn(
+                "mt-2 grid gap-2 text-[10px]",
+                showTopRepo ? "grid-cols-2" : "grid-cols-1"
+              )}
+            >
               <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
                 <span className={cn("text-[9px] uppercase", theme.commentText)}>
                   top_stack
@@ -363,63 +467,93 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 </div>
               </div>
 
+              {showTopRepo && (
+                <div
+                  className={cn(
+                    "flex flex-col justify-between rounded-md border p-2",
+                    theme.surface,
+                    theme.border
+                  )}
+                >
+                  <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                    top_repo
+                  </span>
+                  {topRepo ? (
+                    <div className="mt-1">
+                      <p className={cn("truncate font-bold", theme.keyText)}>
+                        {topRepo.name}
+                      </p>
+                      <p className={cn("text-[9px]", theme.commentText)}>
+                        +{topRepo.commits} · ★{formatShortNumber(topRepo.stars)}
+                      </p>
+                    </div>
+                  ) : (
+                    <span className={theme.commentText}>none</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Interactive Mini Heatmap */}
+            {showHeatmap && (
               <div
                 className={cn(
-                  "flex flex-col justify-between rounded-md border p-2",
+                  "relative mt-2 rounded-md border p-1.5",
                   theme.surface,
                   theme.border
                 )}
+                onMouseLeave={() => setHoveredDay(null)}
               >
-                <span className={cn("text-[9px] uppercase", theme.commentText)}>
-                  top_repo
-                </span>
-                {topRepo ? (
-                  <div className="mt-1">
-                    <p className={cn("truncate font-bold", theme.keyText)}>
-                      {topRepo.name}
-                    </p>
-                    <p className={cn("text-[9px]", theme.commentText)}>
-                      +{topRepo.commits} · ★{formatShortNumber(topRepo.stars)}
-                    </p>
+                {hoveredDay && (
+                  <div
+                    data-html2canvas-ignore="true"
+                    className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded border border-white/15 bg-zinc-950 px-2 py-0.5 text-[9px] text-emerald-300 shadow-lg"
+                  >
+                    {hoveredDay.date}: {hoveredDay.count} contribs
                   </div>
-                ) : (
-                  <span className={theme.commentText}>none</span>
                 )}
+                <div className="flex gap-[1.5px]">
+                  {data.weeks.slice(0, 46).map((week, wIdx) => (
+                    <div key={wIdx} className="flex flex-1 flex-col gap-[1.5px]">
+                      {week.contributionDays.map((day) => {
+                        const c = day.contributionCount;
+                        const cls =
+                          c === 0
+                            ? "bg-zinc-800/70"
+                            : c >= 8
+                              ? theme.heatActive
+                              : c >= 3
+                                ? theme.heatMid
+                                : theme.heatLow;
+                        return (
+                          <div
+                            key={day.date}
+                            onMouseEnter={() =>
+                              setHoveredDay({ date: day.date, count: c })
+                            }
+                            onClick={() =>
+                              setHoveredDay({ date: day.date, count: c })
+                            }
+                            className={cn(
+                              "aspect-square w-full cursor-crosshair rounded-[1px]",
+                              cls
+                            )}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            {/* Mini Heatmap */}
-            <div className={cn("mt-2 rounded-md border p-1.5", theme.surface, theme.border)}>
-              <div className="flex gap-[1.5px]">
-                {data.weeks.slice(0, 46).map((week, wIdx) => (
-                  <div key={wIdx} className="flex flex-1 flex-col gap-[1.5px]">
-                    {week.contributionDays.map((day) => {
-                      const c = day.contributionCount;
-                      const cls =
-                        c === 0
-                          ? "bg-zinc-800/70"
-                          : c >= 8
-                            ? theme.heatActive
-                            : c >= 3
-                              ? theme.heatMid
-                              : theme.heatLow;
-                      return (
-                        <div
-                          key={day.date}
-                          className={cn("aspect-square w-full rounded-[1px]", cls)}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
 
             {/* Comment + Footer */}
             <div className="mt-2">
-              <p className={cn("truncate text-[9px]", theme.commentText)}>
-                {comment}
-              </p>
+              {showComment && (
+                <p className={cn("truncate text-[9px]", theme.commentText)}>
+                  {comment}
+                </p>
+              )}
               <div className="mt-1.5 flex items-center justify-between text-[9px]">
                 <GitwrapLogo
                   size={13}
@@ -435,12 +569,17 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
 
         {artifactMode === "neofetch" && (
           <div className="flex h-full flex-col justify-between p-3.5 text-[10px]">
-            <div className={cn("border-b pb-1.5 text-[10px]", theme.border, theme.commentText)}>
+            <div
+              className={cn(
+                "border-b pb-1.5 text-[10px]",
+                theme.border,
+                theme.commentText
+              )}
+            >
               $ neofetch --github @{data.user.login}
             </div>
 
             <div className="my-auto flex items-center gap-3 py-2">
-              {/* Left Avatar Block */}
               <div className="flex shrink-0 flex-col items-center gap-1.5">
                 <div className={cn("rounded-md border p-1", theme.border, theme.surface)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -456,7 +595,6 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 </span>
               </div>
 
-              {/* Right Sysinfo */}
               <div className="min-w-0 flex-1 space-y-1 leading-tight">
                 <p className={cn("truncate font-bold", theme.addText)}>
                   {data.user.login}
@@ -473,22 +611,28 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                     {formatNumber(data.totalContributions)}
                   </span>
                 </p>
-                <p className="truncate">
-                  <span className={theme.keyText}>Streak:</span>{" "}
-                  <span className={theme.addText}>{data.longestStreak.days} days</span>
-                </p>
+                {showStreak && (
+                  <p className="truncate">
+                    <span className={theme.keyText}>Streak:</span>{" "}
+                    <span className={theme.addText}>
+                      {data.longestStreak.days} days
+                    </span>
+                  </p>
+                )}
                 <p className="truncate">
                   <span className={theme.keyText}>Top Stack:</span>{" "}
                   <span className={theme.primaryText}>
                     {topLangs.map((l) => l.name).join(", ") || "—"}
                   </span>
                 </p>
-                <p className="truncate">
-                  <span className={theme.keyText}>Top Repo:</span>{" "}
-                  <span className={theme.primaryText}>
-                    {topRepo ? topRepo.name : "—"}
-                  </span>
-                </p>
+                {showTopRepo && (
+                  <p className="truncate">
+                    <span className={theme.keyText}>Top Repo:</span>{" "}
+                    <span className={theme.primaryText}>
+                      {topRepo ? topRepo.name : "—"}
+                    </span>
+                  </p>
+                )}
                 <p className="truncate">
                   <span className={theme.keyText}>Class:</span>{" "}
                   <span className={theme.primaryText}>{data.archetype.title}</span>
@@ -496,11 +640,12 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
               </div>
             </div>
 
-            {/* 8-color Terminal Palette Bar */}
             <div>
-              <p className={cn("mb-2 truncate text-[9px]", theme.commentText)}>
-                {comment}
-              </p>
+              {showComment && (
+                <p className={cn("mb-2 truncate text-[9px]", theme.commentText)}>
+                  {comment}
+                </p>
+              )}
               <div className="flex items-center justify-between">
                 <div className="flex gap-1">
                   {PALETTE_SWATCHES.map((sw, i) => (
@@ -518,7 +663,6 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
 
         {artifactMode === "diff" && (
           <div className="flex h-full flex-col justify-between p-3.5 text-[10px]">
-            {/* Release Header */}
             <div
               className={cn(
                 "flex items-center justify-between border-b pb-2",
@@ -531,7 +675,6 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
               <span className={theme.keyText}>@{data.user.login}</span>
             </div>
 
-            {/* Diff Stat Lines */}
             <div className="my-auto space-y-1.5 py-2">
               <p className={theme.commentText}>
                 diff --git a/{data.year - 1} b/{data.year}
@@ -542,14 +685,15 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
               <p className={theme.addText}>
                 + {data.activeDays} active_days ({data.activeDaysPercentage}%)
               </p>
-              <p className={theme.addText}>
-                + {data.longestStreak.days}d longest_streak
-              </p>
+              {showStreak && (
+                <p className={theme.addText}>
+                  + {data.longestStreak.days}d longest_streak
+                </p>
+              )}
               <p className={theme.addText}>
                 + {data.pullRequests} pull_requests | +{data.reviews} reviews
               </p>
 
-              {/* Language Diff Bars */}
               <div className={cn("mt-2 border-t pt-2", theme.border)}>
                 <p className={cn("mb-1", theme.commentText)}>
                   {`# language_dna --stat`}
@@ -574,18 +718,19 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 )}
               </div>
 
-              {topRepo && (
-                <p className={cn("pt-1 truncate", theme.keyText)}>
+              {showTopRepo && topRepo && (
+                <p className={cn("truncate pt-1", theme.keyText)}>
                   * top_repo: {topRepo.fullName} (+{topRepo.commits})
                 </p>
               )}
             </div>
 
-            {/* Commit-Hash Footer */}
             <div className={cn("border-t pt-2", theme.border)}>
-              <p className={cn("mb-1 truncate text-[9px]", theme.commentText)}>
-                {comment}
-              </p>
+              {showComment && (
+                <p className={cn("mb-1 truncate text-[9px]", theme.commentText)}>
+                  {comment}
+                </p>
+              )}
               <div className="flex items-center justify-between text-[9px]">
                 <span className={theme.numText}>
                   commit {data.year}a9f · {data.archetype.badgeLabel}
@@ -608,32 +753,15 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
         </div>
       )}
 
-      {/* Action Bar */}
+      {/* Smart ShareBar + Secondary Actions */}
       <div className="mt-2.5 flex w-full max-w-[360px] flex-col gap-1.5 font-mono">
-        <button
-          type="button"
-          onClick={handleDownload}
-          disabled={exporting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
-        >
-          {exporting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Download className="h-3.5 w-3.5" />
-          )}
-          <span>{exporting ? "rendering 3x png..." : "download_png()"}</span>
-        </button>
+        <ShareBar
+          cardRef={cardRef}
+          target={{ kind: "single", data, mode }}
+          onToast={showToast}
+        />
 
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="inline-flex items-center justify-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200 transition hover:border-cyan-400/40 hover:text-cyan-300"
-          >
-            <Copy className="h-3 w-3" />
-            <span>Copy Link</span>
-          </button>
-
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={handleCopyReadme}
@@ -652,18 +780,8 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
             className="inline-flex items-center justify-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-1.5 text-[11px] font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
           >
             <GitCompare className="h-3 w-3" />
-            <span>Challenge</span>
+            <span>Challenge / Diff</span>
           </button>
-
-          <a
-            href={xShareHref}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center justify-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200 transition hover:border-amber-400/40 hover:text-amber-300"
-          >
-            <Share2 className="h-3 w-3" />
-            <span>Share X</span>
-          </a>
         </div>
       </div>
 
@@ -691,7 +809,9 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 e.preventDefault();
                 const parsed = parseGitHubInput(opponentInput);
                 if (!parsed) {
-                  setOpponentError("// ERR: Enter a valid GitHub handle or URL.");
+                  setOpponentError(
+                    "// ERR: Enter a valid GitHub handle or URL."
+                  );
                   return;
                 }
                 setDiffModalOpen(false);

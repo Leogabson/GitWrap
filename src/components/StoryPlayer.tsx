@@ -9,15 +9,22 @@ import {
   Pause,
   Play,
   SkipForward,
+  Terminal,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CommandPalette } from "@/components/CommandPalette";
+import { PreRevealQuiz } from "@/components/PreRevealQuiz";
 import { HeatmapSlide } from "@/components/slides/HeatmapSlide";
 import { LanguagesSlide } from "@/components/slides/LanguagesSlide";
 import { OpenerSlide } from "@/components/slides/OpenerSlide";
 import { PersonaSlide } from "@/components/slides/PersonaSlide";
 import { StreaksSlide } from "@/components/slides/StreaksSlide";
-import { SummaryCardSlide } from "@/components/slides/SummaryCardSlide";
+import {
+  type ArtifactMode,
+  SummaryCardSlide,
+} from "@/components/slides/SummaryCardSlide";
 import { TopReposSlide } from "@/components/slides/TopReposSlide";
 import type { GitWrapData, ToneMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -33,10 +40,15 @@ interface StoryPlayerProps {
 }
 
 export function StoryPlayer({ data }: StoryPlayerProps) {
+  const router = useRouter();
+  const [quizDone, setQuizDone] = useState(false);
+  const [selfAwareUnlocked, setSelfAwareUnlocked] = useState(false);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [mode, setMode] = useState<ToneMode>("hype");
+  const [artifactMode, setArtifactMode] = useState<ArtifactMode>("ide");
+  const [cmdOpen, setCmdOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const isLastSlide = index === TOTAL_SLIDES - 1;
@@ -69,7 +81,7 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
   }, []);
 
   useEffect(() => {
-    if (paused || isLastSlide) return;
+    if (!quizDone || paused || isLastSlide || cmdOpen) return;
 
     const tickMs = 50;
     const increment = (tickMs / SLIDE_DURATION_MS) * 100;
@@ -85,10 +97,36 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
     }, tickMs);
 
     return () => clearInterval(timer);
-  }, [paused, isLastSlide, goNext]);
+  }, [quizDone, paused, isLastSlide, cmdOpen, goNext]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+        return;
+      }
+
+      if (!isTyping && e.key === "/" && !cmdOpen) {
+        e.preventDefault();
+        setCmdOpen(true);
+        return;
+      }
+
+      if (e.key === "Escape" && cmdOpen) {
+        setCmdOpen(false);
+        return;
+      }
+
+      if (isTyping || cmdOpen || !quizDone) return;
+
       if (e.key === "ArrowRight") {
         e.preventDefault();
         goNext();
@@ -102,7 +140,49 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [goNext, goPrev]);
+  }, [goNext, goPrev, cmdOpen, quizDone]);
+
+  const handleCommand = useCallback(
+    (cmd: string) => {
+      if (cmd === "hype" || cmd === "roast") {
+        setMode(cmd);
+        return;
+      }
+      if (cmd === "ide" || cmd === "neofetch" || cmd === "diff") {
+        setArtifactMode(cmd);
+        skipToSummary();
+        return;
+      }
+      if (cmd.startsWith("compare:")) {
+        const opp = cmd.slice("compare:".length);
+        router.push(
+          `/diff/${encodeURIComponent(data.user.login)}/${encodeURIComponent(opp)}?year=${data.year}`
+        );
+        return;
+      }
+      if (cmd === "copy link") {
+        const url = `${window.location.origin}/wrap/${data.user.login}?year=${data.year}`;
+        navigator.clipboard?.writeText(url).catch(() => {});
+        return;
+      }
+      if (cmd === "copy image" || cmd === "whatsapp" || cmd === "x") {
+        skipToSummary();
+      }
+    },
+    [data.user.login, data.year, router, skipToSummary]
+  );
+
+  if (!quizDone) {
+    return (
+      <PreRevealQuiz
+        data={data}
+        onComplete={(unlocked) => {
+          setSelfAwareUnlocked(unlocked);
+          setQuizDone(true);
+        }}
+      />
+    );
+  }
 
   const handleTapZone = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isLastSlide) return;
@@ -148,16 +228,28 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
       case 5:
         return <PersonaSlide data={data} mode={mode} />;
       default:
-        return <SummaryCardSlide data={data} mode={mode} />;
+        return (
+          <SummaryCardSlide
+            data={data}
+            mode={mode}
+            artifactMode={artifactMode}
+            onArtifactModeChange={setArtifactMode}
+            selfAwareUnlocked={selfAwareUnlocked}
+          />
+        );
     }
   };
 
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center bg-[#09090B] p-0 sm:p-6">
-      {/* Dot-matrix backdrop */}
       <div className="bg-dot-matrix pointer-events-none fixed inset-0 opacity-70" />
 
-      {/* Desktop Left Arrow */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onCommand={handleCommand}
+      />
+
       <button
         type="button"
         onClick={goPrev}
@@ -168,7 +260,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         <ChevronLeft className="h-5 w-5" />
       </button>
 
-      {/* IDE / Terminal Story Frame */}
       <div
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
@@ -179,12 +270,10 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         onClick={handleTapZone}
         className="relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-zinc-950 sm:h-[min(860px,92vh)] sm:max-w-[460px] sm:rounded-lg sm:border sm:border-white/10 sm:shadow-2xl"
       >
-        {/* Top IDE Tab Bar + Progress + Mode Toggle */}
         <div
           className="relative z-20 flex flex-col border-b border-white/10 bg-zinc-900/70 px-3.5 pt-2.5 pb-2.5 backdrop-blur-md"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Segmented Progress Bar */}
           <div className="mb-2.5 flex gap-1">
             {Array.from({ length: TOTAL_SLIDES }).map((_, i) => {
               const fill =
@@ -218,7 +307,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
             })}
           </div>
 
-          {/* Editor path + controls */}
           <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
             <div className="flex min-w-0 items-center gap-2">
               <Link
@@ -235,7 +323,16 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {/* --hype / --roast toggle */}
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                title="Command Bar (/ or Ctrl+K)"
+                className="inline-flex h-6 items-center gap-1 rounded border border-white/10 bg-zinc-950 px-1.5 text-[10px] text-slate-400 transition hover:border-cyan-400/40 hover:text-cyan-300"
+              >
+                <Terminal className="h-2.5 w-2.5" />
+                <span className="hidden sm:inline">/</span>
+              </button>
+
               <div
                 role="group"
                 aria-label="Tone mode"
@@ -296,7 +393,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
           </div>
         </div>
 
-        {/* Editor Body with Subtle Left-Gutter Line Numbers */}
         <div className="relative flex flex-1 overflow-hidden bg-[#09090B]">
           {!isLastSlide && (
             <div
@@ -325,7 +421,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
           </div>
         </div>
 
-        {/* Bottom Vim-style Statusline */}
         <div className="flex items-center justify-between border-t border-white/10 bg-zinc-900/80 px-3.5 py-1.5 font-mono text-[10px] text-slate-400">
           <div className="flex items-center gap-2">
             <span
@@ -344,9 +439,9 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
             </span>
           </div>
           <div className="flex items-center gap-2 text-slate-500">
-            <span>{data.year}</span>
+            <span>Ctrl+K</span>
             <span>|</span>
-            <span>utf-8</span>
+            <span>{data.year}</span>
             <span>|</span>
             <span>
               {index + 1}/{TOTAL_SLIDES}
@@ -355,7 +450,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         </div>
       </div>
 
-      {/* Desktop Right Arrow */}
       <button
         type="button"
         onClick={goNext}

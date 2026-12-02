@@ -9,8 +9,9 @@ import {
   Home,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { GitwrapIcon } from "@/components/GitwrapLogo";
+import { ShareBar } from "@/components/ShareBar";
 import type { GitWrapData, ToneMode } from "@/lib/types";
 import { cn, formatNumber, formatShortNumber } from "@/lib/utils";
 
@@ -51,8 +52,15 @@ function buildLinePath(sums: number[], maxVal: number): string {
 }
 
 export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
+  const diffCardRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ToneMode>("hype");
   const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  }, []);
 
   const avatarA = `/api/avatar?url=${encodeURIComponent(userA.user.avatarUrl)}`;
   const avatarB = `/api/avatar?url=${encodeURIComponent(userB.user.avatarUrl)}`;
@@ -158,7 +166,10 @@ export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
     <main className="relative min-h-screen bg-[#09090B] px-3 py-6 sm:px-6">
       <div className="bg-dot-matrix pointer-events-none fixed inset-0 opacity-65" />
 
-      <div className="relative z-10 mx-auto max-w-4xl overflow-hidden rounded-lg border border-white/10 bg-zinc-950 shadow-2xl">
+      <div
+        ref={diffCardRef}
+        className="relative z-10 mx-auto max-w-4xl overflow-hidden rounded-lg border border-white/10 bg-zinc-950 shadow-2xl"
+      >
         {/* Top IDE Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-zinc-900/75 px-4 py-3 font-mono text-xs">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -518,6 +529,31 @@ export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
             {userA.year} | utf-8 | 6 metrics
           </span>
         </div>
+      </div>
+
+      {/* Share & Export Bar */}
+      <div className="relative z-10 mx-auto mt-4 max-w-md space-y-2">
+        {toast && (
+          <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-center font-mono text-[11px] text-emerald-300">
+            <Check className="mr-1.5 inline h-3 w-3" />
+            {toast}
+          </div>
+        )}
+        <ShareBar
+          cardRef={diffCardRef}
+          target={{
+            kind: "diff",
+            userA,
+            userB,
+            mode,
+            winnerLogin:
+              winsA >= winsB ? userA.user.login : userB.user.login,
+            deltaContribs: Math.abs(
+              userA.totalContributions - userB.totalContributions
+            ),
+          }}
+          onToast={showToast}
+        />
       </div>
     </main>
   );
