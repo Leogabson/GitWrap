@@ -6,6 +6,7 @@ import type {
   LanguageStat,
   MonthStat,
   RepoStat,
+  SlideCommentSet,
   StreakInfo,
   SupportedYear,
   TierBadge,
@@ -342,6 +343,132 @@ function computeArchetype(params: {
   };
 }
 
+function computeComments(params: {
+  login: string;
+  year: SupportedYear;
+  totalContributions: number;
+  activeDays: number;
+  activeDaysPercentage: number;
+  longestStreakDays: number;
+  busiestDayCount: number;
+  weekendPercentage: number;
+  topLang: string | null;
+  topLangPct: number;
+  topRepo: RepoStat | undefined;
+  commits: number;
+  pullRequests: number;
+  issues: number;
+  reviews: number;
+  archetypeId: DeveloperArchetype["id"];
+}): { hype: SlideCommentSet; roast: SlideCommentSet } {
+  const {
+    login,
+    year,
+    totalContributions,
+    activeDays,
+    activeDaysPercentage,
+    longestStreakDays,
+    busiestDayCount,
+    weekendPercentage,
+    topLang,
+    topLangPct,
+    topRepo,
+    commits,
+    pullRequests,
+    issues,
+    reviews,
+    archetypeId,
+  } = params;
+
+  if (totalContributions === 0) {
+    return {
+      hype: {
+        opener: `// @${login} operated in stealth mode all ${year}.`,
+        streaks: "// Plotting the next big architectural leap.",
+        heatmap: "// A blank canvas waiting for next year's git push.",
+        languages: "// Polyglot energy in private repos.",
+        repos: "// Building in silence before the public launch.",
+        persona: "// Stealth Ghost: 100% signal, 0% public noise.",
+        summary: `// ${year} was the calm before the ship storm.`,
+      },
+      roast: {
+        opener: `// 0 public contributions. Did you forget your GitHub password?`,
+        streaks: "// Longest streak: 0 days. At least your keyboard is clean.",
+        heatmap: "// This heatmap looks like an untouched snowfield.",
+        languages: "// Top language: Markdown (reading other people's READMEs).",
+        repos: "// Zero public commits. 'Private repo' is doing heavy lifting here.",
+        persona: "// Ghost Mode: GitHub's most expensive lurker account.",
+        summary: "// Technically, you didn't break production this year.",
+      },
+    };
+  }
+
+  const langRoastMap: Record<string, string> = {
+    TypeScript: `// ${topLangPct}% TypeScript: you spent half of ${year} fighting tsconfig & 'any'.`,
+    JavaScript: `// ${topLangPct}% JavaScript: types are optional, runtime surprises are guaranteed.`,
+    Python: `// ${topLangPct}% Python: pip install everything and pray the venv survives.`,
+    Rust: `// ${topLangPct}% Rust: 400 lines of lifetime annotations to print "hello world".`,
+    Go: `// ${topLangPct}% Go: if err != nil { return err } x 10,000.`,
+    CSS: `// ${topLangPct}% CSS: still centering divs in ${year}.`,
+    Java: `// ${topLangPct}% Java: AbstractSingletonProxyFactoryBean enters the chat.`,
+    C: `// ${topLangPct}% C: living dangerously close to segfaults.`,
+    "C++": `// ${topLangPct}% C++: compiler errors longer than your actual codebase.`,
+  };
+
+  const repoHype = topRepo
+    ? `// ${topRepo.fullName} led the charge with ${topRepo.commits} commits.`
+    : `// Every commit pushed moved the needle forward.`;
+
+  const repoRoast = topRepo
+    ? topRepo.stars < 10 && topRepo.commits >= 50
+      ? `// ${topRepo.commits} commits on ${topRepo.name} for ${topRepo.stars} stars. Pure passion project.`
+      : `// ${topRepo.name}: ${topRepo.commits} commits and ${topRepo.stars} stars. Still waiting on that HN frontpage.`
+    : `// Zero public top repos. What are you hiding?`;
+
+  const roastPersonaMap: Record<DeveloperArchetype["id"], string> = {
+    "weekend-architect": `// ${weekendPercentage}% weekend commits. Please discover sunlight.`,
+    "pr-machine": `// ${pullRequests} PRs opened. Your reviewers are tired.`,
+    "code-guardian": `// ${reviews} reviews. Mostly just commenting "nit: rename variable"?`,
+    "polyglot-builder": `// Too many languages, zero commitment issues resolved.`,
+    "streak-monster": `// ${longestStreakDays}-day streak. Blink twice if the CI/CD pipeline is holding you hostage.`,
+    "silent-shipper": `// ${commits} commits, ${issues} issues. "Works on my machine" energy.`,
+    "open-source-catalyst": `// Carrying open source on your back while maintainers take the credit.`,
+    "relentless-grinder": `// Steady commits, steady caffeine, questionable sleep schedule.`,
+    "stealth-ghost": `// Ghost Mode: zero public trace.`,
+  };
+
+  return {
+    hype: {
+      opener: `// ${totalContributions} contributions — pure engineering momentum.`,
+      streaks: `// ${longestStreakDays} days straight without missing a beat.`,
+      heatmap: `// ${activeDays} active days (${activeDaysPercentage}% of ${year}) locked in.`,
+      languages: topLang
+        ? `// ${topLang} (${topLangPct}%) was your sharpest weapon this year.`
+        : `// Multi-stack versatility across your codebase.`,
+      repos: repoHype,
+      persona: `// Built different: ${archetypeId.replace(/-/g, " ")}.`,
+      summary: `// ${year} shipped. Ready for the next major release.`,
+    },
+    roast: {
+      opener: `// ${totalContributions} contributions. Half of them were probably "fix typo".`,
+      streaks:
+        busiestDayCount >= 25
+          ? `// ${busiestDayCount} commits in one day? Someone panicked before a deadline.`
+          : `// ${longestStreakDays}-day streak. Touching grass was clearly not on the roadmap.`,
+      heatmap:
+        weekendPercentage > 30
+          ? `// ${weekendPercentage}% weekend activity. Work-life balance left the chat.`
+          : `// Notice how the green squares magically disappear on Fridays.`,
+      languages:
+        (topLang && langRoastMap[topLang]) ||
+        `// ${topLang ?? "Code"} at ${topLangPct}% — bold choice.`,
+      repos: repoRoast,
+      persona: roastPersonaMap[archetypeId],
+      summary: `// git commit -m "survive ${year}" && git push --force`,
+    },
+  };
+}
+
 export function computeGitWrapAnalytics(
   raw: GitHubGraphQLUser,
   year: SupportedYear
@@ -483,6 +610,25 @@ export function computeGitWrapAnalytics(
     hasExternalStarredRepo,
   });
 
+  const comments = computeComments({
+    login: raw.login,
+    year,
+    totalContributions,
+    activeDays,
+    activeDaysPercentage,
+    longestStreakDays: longestStreak.days,
+    busiestDayCount: busiestDay.count,
+    weekendPercentage,
+    topLang: languages[0]?.name ?? null,
+    topLangPct: languages[0]?.percentage ?? 0,
+    topRepo: sortedRepos[0],
+    commits,
+    pullRequests,
+    issues,
+    reviews,
+    archetypeId: archetype.id,
+  });
+
   return {
     user: {
       login: raw.login,
@@ -527,6 +673,7 @@ export function computeGitWrapAnalytics(
     totalStarsAcrossTopRepos,
     totalPublicReposTouched: publicRepoContribs.length,
     archetype,
+    comments,
     generatedAt: new Date().toISOString(),
   };
 }

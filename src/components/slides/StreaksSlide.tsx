@@ -1,16 +1,17 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Calendar, Flame, Zap } from "lucide-react";
+import { Flame, Zap } from "lucide-react";
 import { SpringCounter } from "@/components/SpringCounter";
-import type { GitWrapData } from "@/lib/types";
-import { formatDateRange, formatSingleDate } from "@/lib/utils";
+import type { GitWrapData, ToneMode } from "@/lib/types";
+import { formatDateRange, formatSingleDate, getSlideComment } from "@/lib/utils";
 
 interface SlideProps {
   data: GitWrapData;
+  mode: ToneMode;
 }
 
-export function StreaksSlide({ data }: SlideProps) {
+export function StreaksSlide({ data, mode }: SlideProps) {
   const streakRange =
     data.longestStreak.startDate && data.longestStreak.endDate
       ? formatDateRange(data.longestStreak.startDate, data.longestStreak.endDate)
@@ -20,63 +21,60 @@ export function StreaksSlide({ data }: SlideProps) {
     ? formatSingleDate(data.busiestDay.date)
     : "—";
 
-  return (
-    <div className="relative flex h-full w-full flex-col justify-center px-6 py-8">
-      <div className="pointer-events-none absolute right-0 top-1/4 h-56 w-56 rounded-full bg-cyan-500/15 blur-[90px]" />
+  const comment = getSlideComment(data, mode, "streaks");
 
+  return (
+    <div className="relative flex h-full w-full flex-col justify-center px-5 py-6">
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-6"
+        className="mb-4"
       >
-        <span className="font-mono text-xs tracking-widest text-cyan-400 uppercase">
-          The Grind · Streaks & Rhythm
+        <span className="font-mono text-[11px] text-[#64748B]">
+          {`// cadence_metrics.ts`}
         </span>
-        <h2 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
-          You coded on{" "}
-          <span className="text-emerald-400">{data.activeDays}</span> out of{" "}
-          {data.totalDaysInYear} days
+        <h2 className="mt-1 font-mono text-xl font-bold text-white sm:text-2xl">
+          <span className="text-emerald-400">+{data.activeDays}</span> /{" "}
+          {data.totalDaysInYear} active days{" "}
+          <span className="text-cyan-400">({data.activeDaysPercentage}%)</span>
         </h2>
-        <p className="mt-1 font-mono text-xs text-zinc-400">
-          {data.activeDaysPercentage}% of {data.year} spent shipping code
-        </p>
       </motion.div>
 
       {/* Top 2 Stat Cards */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2.5">
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.12 }}
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 backdrop-blur-md"
+          transition={{ delay: 0.1 }}
+          className="rounded-lg border border-white/10 bg-zinc-900/50 p-3.5"
         >
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <Flame className="h-4 w-4 text-emerald-400" />
-            <span>Longest Streak</span>
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-cyan-400">
+            <Flame className="h-3.5 w-3.5 text-emerald-400" />
+            <span>longest_streak</span>
           </div>
-          <div className="mt-2 font-mono text-3xl font-extrabold text-white sm:text-4xl">
+          <div className="mt-1.5 font-mono text-3xl font-extrabold text-amber-400">
             <SpringCounter value={data.longestStreak.days} />
-            <span className="ml-1 text-base font-normal text-zinc-400">d</span>
+            <span className="ml-1 text-sm font-normal text-slate-400">d</span>
           </div>
-          <p className="mt-1.5 font-mono text-[11px] text-emerald-400/90">
+          <p className="mt-1 font-mono text-[10px] text-emerald-400">
             {streakRange}
           </p>
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 backdrop-blur-md"
+          transition={{ delay: 0.16 }}
+          className="rounded-lg border border-white/10 bg-zinc-900/50 p-3.5"
         >
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <Zap className="h-4 w-4 text-cyan-400" />
-            <span>Busiest Day</span>
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-cyan-400">
+            <Zap className="h-3.5 w-3.5 text-amber-400" />
+            <span>busiest_day</span>
           </div>
-          <div className="mt-2 font-mono text-3xl font-extrabold text-white sm:text-4xl">
+          <div className="mt-1.5 font-mono text-3xl font-extrabold text-amber-400">
             <SpringCounter value={data.busiestDay.count} />
           </div>
-          <p className="mt-1.5 font-mono text-[11px] text-cyan-400/90">
+          <p className="mt-1 font-mono text-[10px] text-slate-400">
             {busiestDateLabel}
           </p>
         </motion.div>
@@ -84,30 +82,30 @@ export function StreaksSlide({ data }: SlideProps) {
 
       {/* Month & Favorite Day */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.28 }}
-        className="mt-3 grid grid-cols-2 gap-3"
+        transition={{ delay: 0.22 }}
+        className="mt-2.5 grid grid-cols-2 gap-2.5 font-mono"
       >
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-3">
-          <span className="text-[11px] text-zinc-400">Peak Month</span>
+        <div className="rounded-md border border-white/10 bg-zinc-900/40 px-3.5 py-2.5">
+          <span className="text-[10px] text-slate-400">peak_month</span>
           <div className="mt-0.5 flex items-baseline justify-between">
-            <span className="font-mono text-lg font-bold text-violet-300">
+            <span className="text-base font-bold text-cyan-400">
               {data.mostActiveMonth.month}
             </span>
-            <span className="font-mono text-xs text-zinc-400">
-              {data.mostActiveMonth.count} contribs
+            <span className="text-xs text-amber-400">
+              {data.mostActiveMonth.count}
             </span>
           </div>
         </div>
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-3">
-          <span className="text-[11px] text-zinc-400">Favorite Day</span>
+        <div className="rounded-md border border-white/10 bg-zinc-900/40 px-3.5 py-2.5">
+          <span className="text-[10px] text-slate-400">favorite_day</span>
           <div className="mt-0.5 flex items-baseline justify-between">
-            <span className="font-mono text-lg font-bold text-emerald-300">
+            <span className="text-base font-bold text-emerald-400">
               {data.favoriteWeekday.day}
             </span>
-            <span className="font-mono text-xs text-zinc-400">
-              {data.favoriteWeekday.count} contribs
+            <span className="text-xs text-amber-400">
+              {data.favoriteWeekday.count}
             </span>
           </div>
         </div>
@@ -115,52 +113,45 @@ export function StreaksSlide({ data }: SlideProps) {
 
       {/* Mon-Sun Mini Bar Chart */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.36 }}
-        className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4"
+        transition={{ delay: 0.28 }}
+        className="mt-3 rounded-lg border border-white/10 bg-zinc-900/40 p-3.5"
       >
-        <div className="mb-3 flex items-center justify-between text-xs text-zinc-400">
-          <span className="flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5 text-violet-400" />
-            Weekly Cadence
-          </span>
-          <span className="font-mono text-[11px] text-zinc-500">
-            Mon – Sun
-          </span>
+        <div className="mb-2.5 flex items-center justify-between font-mono text-[11px] text-slate-400">
+          <span>weekly_cadence[]</span>
+          <span className="text-slate-500">Mon..Sun</span>
         </div>
 
-        <div className="flex h-24 items-end justify-between gap-2">
+        <div className="flex h-20 items-end justify-between gap-2">
           {data.weekdays.map((wd, idx) => {
             const isTop = wd.day === data.favoriteWeekday.day && wd.count > 0;
             return (
               <div
                 key={wd.day}
-                className="flex flex-1 flex-col items-center gap-1.5"
+                className="flex flex-1 flex-col items-center gap-1"
               >
-                <div className="flex h-16 w-full items-end justify-center">
+                <div className="flex h-14 w-full items-end justify-center">
                   <motion.div
                     initial={{ height: 0 }}
-                    animate={{
-                      height: `${Math.max(8, wd.percentage)}%`,
-                    }}
+                    animate={{ height: `${Math.max(8, wd.percentage)}%` }}
                     transition={{
-                      duration: 0.55,
-                      delay: 0.42 + idx * 0.05,
+                      duration: 0.5,
+                      delay: 0.34 + idx * 0.04,
                       ease: "easeOut",
                     }}
                     className={
                       isTop
-                        ? "w-full max-w-[26px] rounded-t-md bg-gradient-to-t from-emerald-500 to-cyan-400 shadow-[0_0_12px_rgba(16,185,129,0.45)]"
-                        : "w-full max-w-[26px] rounded-t-md bg-zinc-700/80"
+                        ? "w-full max-w-[24px] rounded-t-sm bg-emerald-400"
+                        : "w-full max-w-[24px] rounded-t-sm bg-zinc-700"
                     }
                   />
                 </div>
                 <span
                   className={
                     isTop
-                      ? "font-mono text-[11px] font-bold text-emerald-400"
-                      : "font-mono text-[11px] text-zinc-500"
+                      ? "font-mono text-[10px] font-bold text-emerald-400"
+                      : "font-mono text-[10px] text-slate-500"
                   }
                 >
                   {wd.day}
@@ -170,6 +161,15 @@ export function StreaksSlide({ data }: SlideProps) {
           })}
         </div>
       </motion.div>
+
+      <motion.p
+        key={`${mode}-streaks`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="mt-3.5 font-mono text-xs leading-relaxed text-[#64748B]"
+      >
+        {comment}
+      </motion.p>
     </div>
   );
 }

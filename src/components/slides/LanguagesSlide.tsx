@@ -2,72 +2,73 @@
 
 import { motion } from "framer-motion";
 import { Code2 } from "lucide-react";
-import type { GitWrapData } from "@/lib/types";
+import type { GitWrapData, ToneMode } from "@/lib/types";
+import { getSlideComment } from "@/lib/utils";
 
 interface SlideProps {
   data: GitWrapData;
+  mode: ToneMode;
 }
 
-export function LanguagesSlide({ data }: SlideProps) {
+export function LanguagesSlide({ data, mode }: SlideProps) {
   const hasLanguages = data.languages.length > 0;
+  const comment = getSlideComment(data, mode, "languages");
 
   return (
-    <div className="relative flex h-full w-full flex-col justify-center px-6 py-8">
-      <div className="pointer-events-none absolute -left-10 top-1/3 h-56 w-56 rounded-full bg-violet-500/15 blur-[95px]" />
-
+    <div className="relative flex h-full w-full flex-col justify-center px-5 py-6">
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-6"
+        className="mb-4"
       >
-        <span className="font-mono text-xs tracking-widest text-violet-400 uppercase">
-          Language DNA
+        <span className="font-mono text-[11px] text-[#64748B]">
+          {`// language_dna.json`}
         </span>
-        <h2 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
-          Your Top Stack
+        <h2 className="mt-1 font-mono text-xl font-bold text-white sm:text-2xl">
+          Stack Breakdown
         </h2>
-        <p className="mt-2 text-sm text-zinc-300">{data.languageOneLiner}</p>
       </motion.div>
 
       {!hasLanguages ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-center text-sm text-zinc-400">
-          <Code2 className="mx-auto mb-3 h-8 w-8 text-zinc-500" />
-          No public repository language data found for {data.year}.
+        <div className="rounded-lg border border-white/10 bg-zinc-900/50 p-6 text-center font-mono text-xs text-slate-400">
+          <Code2 className="mx-auto mb-2.5 h-7 w-7 text-slate-500" />
+          {`// 0 public language bytes logged in ${data.year}`}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {data.languages.map((lang, idx) => (
             <motion.div
               key={lang.name}
-              initial={{ opacity: 0, x: -12 }}
+              initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4, delay: 0.12 + idx * 0.08 }}
-              className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-3.5 backdrop-blur-md"
+              transition={{ duration: 0.35, delay: 0.08 + idx * 0.07 }}
+              className="rounded-md border border-white/10 bg-zinc-900/50 p-3"
             >
-              <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="mb-1.5 flex items-center justify-between font-mono text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">0{idx + 1}</span>
                   <span
-                    className="h-3 w-3 rounded-full shadow-sm"
+                    className="h-2.5 w-2.5 rounded-sm"
                     style={{ backgroundColor: lang.color }}
                   />
-                  <span className="font-semibold text-zinc-100">
-                    {lang.name}
+                  <span className="font-semibold text-cyan-300">
+                    &quot;{lang.name}&quot;
                   </span>
                 </div>
-                <span className="font-mono text-sm font-bold text-zinc-200">
+                <span className="font-bold text-amber-400">
                   {lang.percentage}%
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-sm bg-zinc-800">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.max(4, lang.percentage)}%` }}
                   transition={{
-                    duration: 0.7,
-                    delay: 0.22 + idx * 0.08,
+                    duration: 0.65,
+                    delay: 0.16 + idx * 0.07,
                     ease: "easeOut",
                   }}
-                  className="h-full rounded-full"
+                  className="h-full rounded-sm"
                   style={{ backgroundColor: lang.color }}
                 />
               </div>
@@ -75,6 +76,15 @@ export function LanguagesSlide({ data }: SlideProps) {
           ))}
         </div>
       )}
+
+      <motion.p
+        key={`${mode}-languages`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="mt-4 font-mono text-xs leading-relaxed text-[#64748B]"
+      >
+        {comment}
+      </motion.p>
     </div>
   );
 }

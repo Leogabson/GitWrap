@@ -31,7 +31,7 @@ export async function getCachedGitWrap(
   year: SupportedYear
 ): Promise<GitWrapData> {
   const normalizedUser = username.toLowerCase();
-  const cacheKey = `gitwrap-${normalizedUser}-${year}`;
+  const cacheKey = `gitwrap-v2-${normalizedUser}-${year}`;
 
   const redis = getRedisClient();
   if (redis) {

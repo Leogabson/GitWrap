@@ -4,12 +4,20 @@
   --color-background: #09090b;
   --color-foreground: #fafafa;
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 @layer utilities {
+  .bg-dot-matrix {
+    background-size: 20px 20px;
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px
+    );
+  }
+
   .bg-grid-subtle {
-    background-size: 40px 40px;
+    background-size: 32px 32px;
     background-image:
       linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);

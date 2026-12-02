@@ -96,6 +96,8 @@ describe("computeGitWrapAnalytics", () => {
     assert.equal(data.languages[0].name, "TypeScript");
     assert.equal(data.languages[0].percentage, 80);
     assert.equal(data.archetype.id, "weekend-architect");
+    assert.equal(data.comments.hype.opener.startsWith("//"), true);
+    assert.equal(data.comments.roast.opener.startsWith("//"), true);
   });
 
   it("handles ghost year (0 contributions) without dividing by zero", () => {

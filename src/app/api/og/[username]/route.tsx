@@ -10,7 +10,9 @@ export async function GET(
 ) {
   const { username: rawUsername } = await context.params;
   const username = parseGitHubInput(decodeURIComponent(rawUsername));
-  const year = YearSchema.parse(request.nextUrl.searchParams.get("year") ?? "2026");
+  const year = YearSchema.parse(
+    request.nextUrl.searchParams.get("year") ?? "2026"
+  );
 
   let wrapData = null;
   if (username) {
@@ -31,35 +33,26 @@ export async function GET(
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            padding: "60px",
+            padding: "48px",
             backgroundColor: "#09090B",
             color: "#FAFAFA",
-            fontFamily: "sans-serif",
+            fontFamily: "monospace",
+            border: "1px solid rgba(255,255,255,0.1)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <div
-              style={{
-                width: "16px",
-                height: "16px",
-                borderRadius: "999px",
-                backgroundColor: "#10B981",
-              }}
-            />
-            <span style={{ fontSize: "28px", fontWeight: 700, letterSpacing: "-0.02em" }}>
-              gitwrap
-            </span>
+          <div style={{ display: "flex", fontSize: "24px", color: "#06B6D4" }}>
+            ~/gitwrap/{username || "developer"}.{year}.ts
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div style={{ fontSize: "64px", fontWeight: 800, lineHeight: 1.05 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div style={{ fontSize: "58px", fontWeight: 800, color: "#10B981" }}>
               Your Year in Code, Wrapped.
             </div>
-            <div style={{ fontSize: "28px", color: "#A1A1AA" }}>
-              {username ? `@${username} · ${year}` : `GitHub Year in Review · ${year}`}
+            <div style={{ fontSize: "26px", color: "#64748B" }}>
+              {`// No sign-in required · neofetch · git diff · bento`}
             </div>
           </div>
-          <div style={{ fontSize: "22px", color: "#10B981" }}>
-            No sign-in required
+          <div style={{ display: "flex", fontSize: "20px", color: "#64748B" }}>
+            NORMAL | main | {year} | utf-8
           </div>
         </div>
       ),
@@ -78,194 +71,181 @@ export async function GET(
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "56px",
           backgroundColor: "#09090B",
-          backgroundImage:
-            "radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.22), transparent 45%), radial-gradient(circle at 15% 85%, rgba(139, 92, 246, 0.2), transparent 45%)",
           color: "#FAFAFA",
-          fontFamily: "sans-serif",
+          fontFamily: "monospace",
+          border: "1px solid rgba(255,255,255,0.12)",
         }}
       >
-        {/* Header */}
+        {/* Top IDE Tab Bar */}
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            padding: "20px 40px",
+            borderBottom: "1px solid rgba(255,255,255,0.1)",
+            backgroundColor: "rgba(24,24,27,0.8)",
+            fontSize: "22px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+          <span style={{ color: "#06B6D4" }}>
+            ~/gitwrap/{wrapData.user.login}.{wrapData.year}.ts
+          </span>
+          <span style={{ color: "#10B981" }}>
+            +{wrapData.tier.percentileText}
+          </span>
+        </div>
+
+        {/* Main Editor Body */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "28px",
+            padding: "32px 40px",
+          }}
+        >
+          {/* Profile Row */}
+          <div style={{ display: "flex", alignItems: "center", gap: "22px" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={wrapData.user.avatarUrl}
               alt={wrapData.user.login}
-              width={84}
-              height={84}
+              width={82}
+              height={82}
               style={{
-                borderRadius: "999px",
-                border: "3px solid #10B981",
+                borderRadius: "8px",
+                border: "2px solid #10B981",
               }}
             />
-            <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
               <span style={{ fontSize: "34px", fontWeight: 800 }}>
                 {wrapData.user.name}
               </span>
-              <span style={{ fontSize: "22px", color: "#A1A1AA" }}>
-                @{wrapData.user.login}
+              <span style={{ fontSize: "22px", color: "#06B6D4" }}>
+                @{wrapData.user.login} · {wrapData.archetype.title}
               </span>
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              padding: "10px 22px",
-              borderRadius: "999px",
-              border: "1px solid rgba(255,255,255,0.14)",
-              backgroundColor: "rgba(255,255,255,0.05)",
-              fontSize: "24px",
-              fontWeight: 700,
-              color: "#10B981",
-            }}
-          >
-            {wrapData.year} WRAPPED
-          </div>
-        </div>
-
-        {/* Center Metrics */}
-        <div style={{ display: "flex", gap: "24px" }}>
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              padding: "28px",
-              borderRadius: "24px",
-              backgroundColor: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.1)",
-            }}
-          >
-            <span style={{ fontSize: "20px", color: "#A1A1AA" }}>
-              TOTAL CONTRIBUTIONS
-            </span>
-            <span
+          {/* Syntax Metrics Grid */}
+          <div style={{ display: "flex", gap: "20px" }}>
+            <div
               style={{
-                fontSize: "64px",
-                fontWeight: 800,
-                color: "#10B981",
-                lineHeight: 1.1,
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                padding: "24px",
+                borderRadius: "8px",
+                backgroundColor: "rgba(24,24,27,0.65)",
+                border: "1px solid rgba(255,255,255,0.1)",
               }}
             >
-              {formatNumber(wrapData.totalContributions)}
-            </span>
-            <span style={{ fontSize: "20px", color: "#D4D4D8" }}>
-              {wrapData.tier.label} · {wrapData.tier.percentileText}
-            </span>
-          </div>
+              <span style={{ fontSize: "18px", color: "#64748B" }}>
+                {`// total_contributions`}
+              </span>
+              <span
+                style={{
+                  fontSize: "58px",
+                  fontWeight: 800,
+                  color: "#F59E0B",
+                  lineHeight: 1.1,
+                }}
+              >
+                {formatNumber(wrapData.totalContributions)}
+              </span>
+              <span style={{ fontSize: "18px", color: "#10B981" }}>
+                tier: {wrapData.tier.label}
+              </span>
+            </div>
 
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              padding: "28px",
-              borderRadius: "24px",
-              backgroundColor: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.1)",
-            }}
-          >
-            <span style={{ fontSize: "20px", color: "#A1A1AA" }}>
-              LONGEST STREAK
-            </span>
-            <span
+            <div
               style={{
-                fontSize: "64px",
-                fontWeight: 800,
-                color: "#06B6D4",
-                lineHeight: 1.1,
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                padding: "24px",
+                borderRadius: "8px",
+                backgroundColor: "rgba(24,24,27,0.65)",
+                border: "1px solid rgba(255,255,255,0.1)",
               }}
             >
-              {wrapData.longestStreak.days}d
-            </span>
-            <span style={{ fontSize: "20px", color: "#D4D4D8" }}>
-              {wrapData.activeDays} active days ({wrapData.activeDaysPercentage}%)
-            </span>
-          </div>
+              <span style={{ fontSize: "18px", color: "#64748B" }}>
+                {`// longest_streak`}
+              </span>
+              <span
+                style={{
+                  fontSize: "58px",
+                  fontWeight: 800,
+                  color: "#10B981",
+                  lineHeight: 1.1,
+                }}
+              >
+                {wrapData.longestStreak.days}d
+              </span>
+              <span style={{ fontSize: "18px", color: "#E4E4E7" }}>
+                +{wrapData.activeDays} active days ({wrapData.activeDaysPercentage}%)
+              </span>
+            </div>
 
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              padding: "28px",
-              borderRadius: "24px",
-              backgroundColor: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.1)",
-            }}
-          >
-            <span style={{ fontSize: "20px", color: "#A1A1AA" }}>
-              DEVELOPER PERSONA
-            </span>
-            <span
+            <div
               style={{
-                fontSize: "32px",
-                fontWeight: 800,
-                color: "#8B5CF6",
-                lineHeight: 1.2,
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                padding: "24px",
+                borderRadius: "8px",
+                backgroundColor: "rgba(24,24,27,0.65)",
+                border: "1px solid rgba(255,255,255,0.1)",
               }}
             >
-              {wrapData.archetype.title}
-            </span>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-              {topLangs.map((lang) => (
-                <div
-                  key={lang.name}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    fontSize: "18px",
-                    color: "#E4E4E7",
-                    backgroundColor: "rgba(255,255,255,0.06)",
-                    padding: "4px 12px",
-                    borderRadius: "999px",
-                  }}
-                >
+              <span style={{ fontSize: "18px", color: "#64748B" }}>
+                {`// language_dna.json`}
+              </span>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {topLangs.map((lang) => (
                   <div
+                    key={lang.name}
                     style={{
-                      width: "10px",
-                      height: "10px",
-                      borderRadius: "999px",
-                      backgroundColor: lang.color,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: "20px",
                     }}
-                  />
-                  <span>{lang.name}</span>
-                </div>
-              ))}
+                  >
+                    <span style={{ color: "#06B6D4" }}>{lang.name}</span>
+                    <span style={{ color: "#F59E0B" }}>{lang.percentage}%</span>
+                  </div>
+                ))}
+              </div>
+              <span style={{ fontSize: "16px", color: "#64748B" }}>
+                {wrapData.topRepos[0]
+                  ? `repo: ${wrapData.topRepos[0].name}`
+                  : "github.com"}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
+        {/* Bottom Vim Statusline */}
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            fontSize: "22px",
-            color: "#71717A",
+            padding: "16px 40px",
+            borderTop: "1px solid rgba(255,255,255,0.1)",
+            backgroundColor: "rgba(24,24,27,0.8)",
+            fontSize: "18px",
+            color: "#64748B",
           }}
         >
-          <span>gitwrap · Year in Code</span>
+          <span style={{ color: "#10B981" }}>NORMAL | main | gitwrap</span>
           <span>
-            {wrapData.topRepos[0]
-              ? `Top Repo: ${wrapData.topRepos[0].fullName}`
-              : "github.com"}
+            {wrapData.year} | utf-8
           </span>
         </div>
       </div>

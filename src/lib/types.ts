@@ -1,4 +1,15 @@
 export type SupportedYear = 2025 | 2026;
+export type ToneMode = "hype" | "roast";
+
+export interface SlideCommentSet {
+  opener: string;
+  streaks: string;
+  heatmap: string;
+  languages: string;
+  repos: string;
+  persona: string;
+  summary: string;
+}
 
 export interface ContributionDay {
   date: string;
@@ -123,5 +134,9 @@ export interface GitWrapData {
   totalStarsAcrossTopRepos: number;
   totalPublicReposTouched: number;
   archetype: DeveloperArchetype;
+  comments: {
+    hype: SlideCommentSet;
+    roast: SlideCommentSet;
+  };
   generatedAt: string;
 }

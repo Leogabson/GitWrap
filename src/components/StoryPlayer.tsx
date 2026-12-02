@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
   ChevronRight,
+  GitBranch,
   Home,
   Pause,
   Play,
@@ -18,10 +19,14 @@ import { PersonaSlide } from "@/components/slides/PersonaSlide";
 import { StreaksSlide } from "@/components/slides/StreaksSlide";
 import { SummaryCardSlide } from "@/components/slides/SummaryCardSlide";
 import { TopReposSlide } from "@/components/slides/TopReposSlide";
-import type { GitWrapData } from "@/lib/types";
+import type { GitWrapData, ToneMode } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const SLIDE_DURATION_MS = 7000;
 const TOTAL_SLIDES = 7;
+const GUTTER_LINES = Array.from({ length: 18 }, (_, i) =>
+  String(i + 1).padStart(2, "0")
+);
 
 interface StoryPlayerProps {
   data: GitWrapData;
@@ -30,7 +35,8 @@ interface StoryPlayerProps {
 export function StoryPlayer({ data }: StoryPlayerProps) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [progress, setProgress] = useState(0); // 0 to 100
+  const [progress, setProgress] = useState(0);
+  const [mode, setMode] = useState<ToneMode>("hype");
   const touchStartX = useRef<number | null>(null);
 
   const isLastSlide = index === TOTAL_SLIDES - 1;
@@ -62,7 +68,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
     setPaused(true);
   }, []);
 
-  // Auto-advance timer (paused on last slide or when user pauses/holds)
   useEffect(() => {
     if (paused || isLastSlide) return;
 
@@ -82,7 +87,6 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
     return () => clearInterval(timer);
   }, [paused, isLastSlide, goNext]);
 
-  // Keyboard navigation: Left/Right arrows + Spacebar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") {
@@ -132,42 +136,39 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
   const renderSlide = () => {
     switch (index) {
       case 0:
-        return <OpenerSlide data={data} />;
+        return <OpenerSlide data={data} mode={mode} />;
       case 1:
-        return <StreaksSlide data={data} />;
+        return <StreaksSlide data={data} mode={mode} />;
       case 2:
-        return <HeatmapSlide data={data} />;
+        return <HeatmapSlide data={data} mode={mode} />;
       case 3:
-        return <LanguagesSlide data={data} />;
+        return <LanguagesSlide data={data} mode={mode} />;
       case 4:
-        return <TopReposSlide data={data} />;
+        return <TopReposSlide data={data} mode={mode} />;
       case 5:
-        return <PersonaSlide data={data} />;
+        return <PersonaSlide data={data} mode={mode} />;
       default:
-        return <SummaryCardSlide data={data} />;
+        return <SummaryCardSlide data={data} mode={mode} />;
     }
   };
 
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center bg-[#09090B] p-0 sm:p-6">
-      {/* Desktop ambient backdrop */}
-      <div className="pointer-events-none fixed inset-0 hidden sm:block">
-        <div className="absolute left-1/4 top-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[140px]" />
-        <div className="absolute right-1/4 bottom-1/4 h-96 w-96 rounded-full bg-violet-500/10 blur-[140px]" />
-      </div>
+      {/* Dot-matrix backdrop */}
+      <div className="bg-dot-matrix pointer-events-none fixed inset-0 opacity-70" />
 
-      {/* Desktop Left/Right Arrows */}
+      {/* Desktop Left Arrow */}
       <button
         type="button"
         onClick={goPrev}
         disabled={index === 0}
         aria-label="Previous slide"
-        className="mr-4 hidden h-11 w-11 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-25 sm:flex"
+        className="relative z-10 mr-4 hidden h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-zinc-950 text-zinc-300 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-25 sm:flex"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
 
-      {/* Story Frame (Full-viewport on mobile, sleek 9:16 card on desktop) */}
+      {/* IDE / Terminal Story Frame */}
       <div
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
@@ -176,17 +177,24 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onClick={handleTapZone}
-        className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-zinc-950 sm:h-[min(860px,92vh)] sm:max-w-[440px] sm:rounded-3xl sm:border sm:border-zinc-800/90 sm:shadow-2xl"
+        className="relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-zinc-950 sm:h-[min(860px,92vh)] sm:max-w-[460px] sm:rounded-lg sm:border sm:border-white/10 sm:shadow-2xl"
       >
-        {/* Top Segmented Progress Bar + Controls */}
+        {/* Top IDE Tab Bar + Progress + Mode Toggle */}
         <div
-          className="relative z-20 flex flex-col gap-3 px-4 pt-4"
+          className="relative z-20 flex flex-col border-b border-white/10 bg-zinc-900/70 px-3.5 pt-2.5 pb-2.5 backdrop-blur-md"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex gap-1.5">
+          {/* Segmented Progress Bar */}
+          <div className="mb-2.5 flex gap-1">
             {Array.from({ length: TOTAL_SLIDES }).map((_, i) => {
               const fill =
-                i < index ? 100 : i === index ? (isLastSlide ? 100 : progress) : 0;
+                i < index
+                  ? 100
+                  : i === index
+                    ? isLastSlide
+                      ? 100
+                      : progress
+                    : 0;
               return (
                 <button
                   key={i}
@@ -196,10 +204,13 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
                     setIndex(i);
                     setProgress(0);
                   }}
-                  className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800"
+                  className="h-1 flex-1 overflow-hidden rounded-sm bg-zinc-800"
                 >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-[width] duration-75"
+                    className={cn(
+                      "h-full transition-[width] duration-75",
+                      mode === "roast" ? "bg-amber-400" : "bg-emerald-400"
+                    )}
                     style={{ width: `${fill}%` }}
                   />
                 </button>
@@ -207,42 +218,77 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
             })}
           </div>
 
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
+          {/* Editor path + controls */}
+          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="flex min-w-0 items-center gap-2">
               <Link
                 href="/"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-400 transition hover:text-white"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-white/10 bg-zinc-950 text-zinc-400 transition hover:text-white"
                 title="Back to Home"
               >
-                <Home className="h-3.5 w-3.5" />
+                <Home className="h-3 w-3" />
               </Link>
-              <span className="font-mono text-zinc-400">
-                @{data.user.login}
+              <span className="truncate text-cyan-400">
+                <span className="text-slate-500">~/gitwrap/</span>
+                {data.user.login}.{data.year}.ts
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
+              {/* --hype / --roast toggle */}
+              <div
+                role="group"
+                aria-label="Tone mode"
+                className="inline-flex rounded border border-white/10 bg-zinc-950 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setMode("hype")}
+                  className={cn(
+                    "rounded-sm px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
+                    mode === "hype"
+                      ? "bg-emerald-500/20 text-emerald-400"
+                      : "text-slate-500 hover:text-slate-300"
+                  )}
+                >
+                  --hype
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("roast")}
+                  className={cn(
+                    "rounded-sm px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
+                    mode === "roast"
+                      ? "bg-amber-500/20 text-amber-400"
+                      : "text-slate-500 hover:text-slate-300"
+                  )}
+                >
+                  --roast
+                </button>
+              </div>
+
               {!isLastSlide && (
                 <>
                   <button
                     type="button"
                     onClick={() => setPaused((p) => !p)}
                     aria-label={paused ? "Play" : "Pause"}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition hover:text-white"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-zinc-950 text-zinc-300 transition hover:text-white"
                   >
                     {paused ? (
-                      <Play className="h-3.5 w-3.5" />
+                      <Play className="h-3 w-3" />
                     ) : (
-                      <Pause className="h-3.5 w-3.5" />
+                      <Pause className="h-3 w-3" />
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={skipToSummary}
-                    className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-1 font-mono text-[11px] text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                    title="Skip to Summary"
+                    className="inline-flex h-6 items-center gap-1 rounded border border-white/10 bg-zinc-950 px-2 text-[10px] text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
                   >
-                    <span>Skip to Summary</span>
-                    <SkipForward className="h-3 w-3" />
+                    <span>skip</span>
+                    <SkipForward className="h-2.5 w-2.5" />
                   </button>
                 </>
               )}
@@ -250,20 +296,62 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
           </div>
         </div>
 
-        {/* Slide Content */}
-        <div className="relative flex-1 overflow-hidden">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.28, ease: "easeOut" }}
-              className="h-full w-full"
+        {/* Editor Body with Subtle Left-Gutter Line Numbers */}
+        <div className="relative flex flex-1 overflow-hidden bg-[#09090B]">
+          {!isLastSlide && (
+            <div
+              aria-hidden="true"
+              className="hidden w-8 shrink-0 select-none flex-col justify-between border-r border-white/5 bg-zinc-950/60 py-6 text-center font-mono text-[10px] text-slate-700 sm:flex"
             >
-              {renderSlide()}
-            </motion.div>
-          </AnimatePresence>
+              {GUTTER_LINES.map((ln) => (
+                <span key={ln}>{ln}</span>
+              ))}
+            </div>
+          )}
+
+          <div className="relative flex-1 overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, x: 18 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -18 }}
+                transition={{ duration: 0.24, ease: "easeOut" }}
+                className="h-full w-full"
+              >
+                {renderSlide()}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Bottom Vim-style Statusline */}
+        <div className="flex items-center justify-between border-t border-white/10 bg-zinc-900/80 px-3.5 py-1.5 font-mono text-[10px] text-slate-400">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "rounded-sm px-1.5 py-0.5 font-bold",
+                paused
+                  ? "bg-amber-500/20 text-amber-400"
+                  : "bg-emerald-500/20 text-emerald-400"
+              )}
+            >
+              {paused ? "PAUSED" : "NORMAL"}
+            </span>
+            <span className="flex items-center gap-1 text-cyan-400">
+              <GitBranch className="h-2.5 w-2.5" />
+              main
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-slate-500">
+            <span>{data.year}</span>
+            <span>|</span>
+            <span>utf-8</span>
+            <span>|</span>
+            <span>
+              {index + 1}/{TOTAL_SLIDES}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -273,7 +361,7 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         onClick={goNext}
         disabled={isLastSlide}
         aria-label="Next slide"
-        className="ml-4 hidden h-11 w-11 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-25 sm:flex"
+        className="relative z-10 ml-4 hidden h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-zinc-950 text-zinc-300 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-25 sm:flex"
       >
         <ChevronRight className="h-5 w-5" />
       </button>

@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { GitWrapData, SlideCommentSet, ToneMode } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -38,4 +39,15 @@ export function formatSingleDate(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+export function getSlideComment(
+  data: GitWrapData,
+  mode: ToneMode,
+  key: keyof SlideCommentSet
+): string {
+  return (
+    data.comments?.[mode]?.[key] ??
+    `// @${data.user.login} · ${data.year} gitwrap`
+  );
 }

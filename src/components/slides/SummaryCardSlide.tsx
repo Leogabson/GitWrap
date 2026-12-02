@@ -5,113 +5,150 @@ import {
   Check,
   Copy,
   Download,
-  Flame,
+  FileCode2,
   Loader2,
   Share2,
-  Sparkles,
   Terminal,
 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import type { GitWrapData } from "@/lib/types";
-import { cn, formatNumber, formatShortNumber } from "@/lib/utils";
+import type { GitWrapData, ToneMode } from "@/lib/types";
+import { cn, formatNumber, formatShortNumber, getSlideComment } from "@/lib/utils";
 
 interface SlideProps {
   data: GitWrapData;
+  mode: ToneMode;
 }
 
-type CardThemeId = "obsidian" | "matrix" | "sunset" | "monochrome";
+type ArtifactMode = "ide" | "neofetch" | "diff";
+type SyntaxThemeId = "obsidian" | "tokyo-night" | "matrix" | "monochrome";
 type CardFormat = "9:16" | "1:1";
 
-interface CardTheme {
-  id: CardThemeId;
+interface SyntaxTheme {
+  id: SyntaxThemeId;
   name: string;
   swatch: string;
   bg: string;
+  surface: string;
   border: string;
-  tileBg: string;
+  keyText: string;
+  numText: string;
+  addText: string;
+  commentText: string;
   primaryText: string;
-  accentText: string;
-  secondaryAccent: string;
   heatActive: string;
   heatMid: string;
   heatLow: string;
 }
 
-const CARD_THEMES: Record<CardThemeId, CardTheme> = {
+const SYNTAX_THEMES: Record<SyntaxThemeId, SyntaxTheme> = {
   obsidian: {
     id: "obsidian",
-    name: "Cyber Obsidian",
-    swatch: "from-emerald-400 via-cyan-400 to-violet-500",
+    name: "Obsidian",
+    swatch: "bg-zinc-900 border-emerald-400",
     bg: "bg-[#09090B]",
-    border: "border-zinc-800",
-    tileBg: "bg-zinc-900/75 border-zinc-800/80",
-    primaryText: "text-white",
-    accentText: "text-emerald-400",
-    secondaryAccent: "text-cyan-400",
+    surface: "bg-zinc-900/75",
+    border: "border-white/15",
+    keyText: "text-cyan-400",
+    numText: "text-amber-400",
+    addText: "text-emerald-400",
+    commentText: "text-slate-500",
+    primaryText: "text-zinc-100",
     heatActive: "bg-emerald-400",
     heatMid: "bg-emerald-600",
-    heatLow: "bg-emerald-900",
+    heatLow: "bg-emerald-950",
+  },
+  "tokyo-night": {
+    id: "tokyo-night",
+    name: "Tokyo Night",
+    swatch: "bg-[#1A1B26] border-[#7AA2F7]",
+    bg: "bg-[#1A1B26]",
+    surface: "bg-[#24283B]/80",
+    border: "border-[#414868]",
+    keyText: "text-[#7AA2F7]",
+    numText: "text-[#FF9E64]",
+    addText: "text-[#9ECE6A]",
+    commentText: "text-[#565F89]",
+    primaryText: "text-[#C0CAF5]",
+    heatActive: "bg-[#9ECE6A]",
+    heatMid: "bg-[#73DACA]",
+    heatLow: "bg-[#292E42]",
   },
   matrix: {
     id: "matrix",
-    name: "Emerald Matrix",
-    swatch: "from-emerald-300 to-teal-500",
-    bg: "bg-[#03120E]",
-    border: "border-emerald-900/70",
-    tileBg: "bg-emerald-950/60 border-emerald-800/40",
+    name: "Matrix",
+    swatch: "bg-[#021008] border-emerald-300",
+    bg: "bg-[#021008]",
+    surface: "bg-emerald-950/50",
+    border: "border-emerald-800/60",
+    keyText: "text-emerald-300",
+    numText: "text-lime-300",
+    addText: "text-emerald-400",
+    commentText: "text-emerald-700",
     primaryText: "text-emerald-50",
-    accentText: "text-emerald-300",
-    secondaryAccent: "text-teal-300",
     heatActive: "bg-emerald-300",
     heatMid: "bg-emerald-500",
     heatLow: "bg-emerald-900",
   },
-  sunset: {
-    id: "sunset",
-    name: "Solar Sunset",
-    swatch: "from-amber-400 via-orange-500 to-rose-500",
-    bg: "bg-[#140B12]",
-    border: "border-rose-900/50",
-    tileBg: "bg-rose-950/40 border-rose-800/35",
-    primaryText: "text-amber-50",
-    accentText: "text-amber-400",
-    secondaryAccent: "text-rose-400",
-    heatActive: "bg-amber-400",
-    heatMid: "bg-orange-500",
-    heatLow: "bg-rose-900",
-  },
   monochrome: {
     id: "monochrome",
-    name: "Minimal Mono",
-    swatch: "from-zinc-100 to-zinc-500",
+    name: "Monochrome",
+    swatch: "bg-zinc-950 border-white",
     bg: "bg-zinc-950",
+    surface: "bg-zinc-900/90",
     border: "border-zinc-700",
-    tileBg: "bg-zinc-900/90 border-zinc-800",
+    keyText: "text-zinc-300",
+    numText: "text-white",
+    addText: "text-zinc-200",
+    commentText: "text-zinc-500",
     primaryText: "text-white",
-    accentText: "text-zinc-100",
-    secondaryAccent: "text-zinc-400",
     heatActive: "bg-white",
     heatMid: "bg-zinc-400",
     heatLow: "bg-zinc-700",
   },
 };
 
-export function SummaryCardSlide({ data }: SlideProps) {
+const PALETTE_SWATCHES = [
+  "bg-zinc-800",
+  "bg-rose-500",
+  "bg-emerald-400",
+  "bg-amber-400",
+  "bg-cyan-400",
+  "bg-violet-400",
+  "bg-sky-400",
+  "bg-zinc-200",
+];
+
+function renderDiffBar(percentage: number): string {
+  const total = 10;
+  const filled = Math.max(1, Math.round((percentage / 100) * total));
+  return "+".repeat(filled) + "-".repeat(total - filled);
+}
+
+export function SummaryCardSlide({ data, mode }: SlideProps) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [themeId, setThemeId] = useState<CardThemeId>("obsidian");
+  const [artifactMode, setArtifactMode] = useState<ArtifactMode>("ide");
+  const [themeId, setThemeId] = useState<SyntaxThemeId>("obsidian");
   const [format, setFormat] = useState<CardFormat>("9:16");
   const [exporting, setExporting] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const theme = CARD_THEMES[themeId];
+  const theme = SYNTAX_THEMES[themeId];
   const proxiedAvatar = `/api/avatar?url=${encodeURIComponent(data.user.avatarUrl)}`;
   const topLangs = data.languages.slice(0, 3);
   const topRepo = data.topRepos[0];
+  const comment = getSlideComment(data, mode, "summary");
 
-  const shareUrl =
+  const origin =
     typeof window !== "undefined"
-      ? `${window.location.origin}/wrap/${data.user.login}?year=${data.year}`
-      : `https://gitwrap.dev/wrap/${data.user.login}?year=${data.year}`;
+      ? window.location.origin
+      : "https://gitwrap.dev";
+  const shareUrl = `${origin}/wrap/${data.user.login}?year=${data.year}`;
+  const ogUrl = `${origin}/api/og/${data.user.login}?year=${data.year}`;
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2400);
+  };
 
   const handleDownload = useCallback(async () => {
     if (!cardRef.current || exporting) return;
@@ -122,313 +159,486 @@ export function SummaryCardSlide({ data }: SlideProps) {
         cacheBust: true,
       });
       const link = document.createElement("a");
-      link.download = `gitwrap-${data.user.login}-${data.year}.png`;
+      link.download = `gitwrap-${data.user.login}-${data.year}-${artifactMode}.png`;
       link.href = dataUrl;
       link.click();
     } catch {
-      // Fallback: ignore silent export failures
+      // Ignore silent export failure
     } finally {
       setExporting(false);
     }
-  }, [data.user.login, data.year, exporting]);
+  }, [data.user.login, data.year, artifactMode, exporting]);
 
   const handleCopyLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
+      showToast("Copied share URL to clipboard");
     } catch {
-      // Clipboard API unavailable
+      // Clipboard unavailable
     }
   }, [shareUrl]);
 
+  const handleCopyReadme = useCallback(async () => {
+    const markdown = `[![My ${data.year} Gitwrap](${ogUrl})](${shareUrl})`;
+    try {
+      await navigator.clipboard.writeText(markdown);
+      showToast("Copied Markdown snippet to clipboard");
+    } catch {
+      // Clipboard unavailable
+    }
+  }, [data.year, ogUrl, shareUrl]);
+
   const tweetText = encodeURIComponent(
-    `My ${data.year} Gitwrap: ${formatNumber(data.totalContributions)} contributions, ${data.longestStreak.days}-day streak, and I'm "${data.archetype.title}". Check yours:`
+    `My ${data.year} Gitwrap: ${formatNumber(data.totalContributions)} contributions, ${data.longestStreak.days}-day streak, "${data.archetype.title}".`
   );
   const xShareHref = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`;
-  const linkedInHref = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;
 
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-between overflow-y-auto px-4 py-4 sm:px-6"
+      className="flex h-full w-full flex-col items-center justify-between overflow-y-auto px-4 py-3 sm:px-5"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Top Controls: Theme + Format */}
-      <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          {(Object.values(CARD_THEMES) as CardTheme[]).map((t) => (
+      {/* Controls Row: Artifact Mode + Syntax Theme + Format */}
+      <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+        {/* Artifact Layout Switcher */}
+        <div
+          role="group"
+          aria-label="Artifact layout"
+          className="inline-flex rounded border border-white/10 bg-zinc-900 p-0.5"
+        >
+          {(
+            [
+              { id: "ide", label: "IDE" },
+              { id: "neofetch", label: "neofetch" },
+              { id: "diff", label: "git diff" },
+            ] as const
+          ).map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setThemeId(t.id)}
-              title={t.name}
-              aria-label={`Theme: ${t.name}`}
+              onClick={() => setArtifactMode(item.id)}
               className={cn(
-                "h-6 w-6 rounded-full bg-gradient-to-tr transition-transform",
-                t.swatch,
-                themeId === t.id
-                  ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-zinc-950"
-                  : "opacity-60 hover:opacity-100"
-              )}
-            />
-          ))}
-        </div>
-
-        <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 font-mono text-[11px]">
-          {(["9:16", "1:1"] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => setFormat(fmt)}
-              className={cn(
-                "rounded-md px-2.5 py-1 transition-colors",
-                format === fmt
-                  ? "bg-zinc-800 text-white"
-                  : "text-zinc-500 hover:text-zinc-300"
+                "rounded-sm px-2 py-1 font-semibold transition-colors",
+                artifactMode === item.id
+                  ? "bg-zinc-800 text-emerald-400"
+                  : "text-slate-400 hover:text-white"
               )}
             >
-              {fmt}
+              {item.label}
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Exportable Bento Card */}
-      <div
-        ref={cardRef}
-        className={cn(
-          "relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border p-4 shadow-2xl transition-all",
-          theme.bg,
-          theme.border,
-          format === "1:1" ? "aspect-square max-w-[360px]" : "max-w-[340px]"
-        )}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={proxiedAvatar}
-              alt={data.user.login}
-              crossOrigin="anonymous"
-              className="h-10 w-10 shrink-0 rounded-full border border-white/20 object-cover"
-            />
-            <div className="min-w-0">
-              <p className={cn("truncate text-sm font-bold", theme.primaryText)}>
-                {data.user.name}
-              </p>
-              <p className="truncate font-mono text-[11px] text-zinc-400">
-                @{data.user.login}
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          {/* Syntax Theme Switcher */}
+          <div className="flex items-center gap-1">
+            {(Object.values(SYNTAX_THEMES) as SyntaxTheme[]).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setThemeId(t.id)}
+                title={t.name}
+                aria-label={`Syntax theme: ${t.name}`}
+                className={cn(
+                  "h-4 w-4 rounded-sm border-2 transition-transform",
+                  t.swatch,
+                  themeId === t.id
+                    ? "scale-110 ring-1 ring-white"
+                    : "opacity-55 hover:opacity-100"
+                )}
+              />
+            ))}
           </div>
 
-          <span
-            className={cn(
-              "shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold",
-              theme.tileBg,
-              theme.accentText
-            )}
-          >
-            {data.year}
-          </span>
-        </div>
-
-        {/* Archetype Banner */}
-        <div className={cn("mt-3 rounded-xl border px-3 py-2", theme.tileBg)}>
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] tracking-wider text-zinc-400 uppercase">
-              Archetype
-            </span>
-            <Sparkles className={cn("h-3.5 w-3.5", theme.secondaryAccent)} />
-          </div>
-          <p className={cn("mt-0.5 text-sm font-extrabold", theme.primaryText)}>
-            {data.archetype.title}
-          </p>
-        </div>
-
-        {/* Core Bento Metrics */}
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <div className={cn("rounded-xl border p-2.5", theme.tileBg)}>
-            <span className="font-mono text-[10px] text-zinc-400 uppercase">
-              Contributions
-            </span>
-            <p
-              className={cn(
-                "mt-0.5 font-mono text-2xl font-extrabold leading-tight",
-                theme.accentText
-              )}
-            >
-              {formatNumber(data.totalContributions)}
-            </p>
-          </div>
-
-          <div className={cn("rounded-xl border p-2.5", theme.tileBg)}>
-            <span className="flex items-center gap-1 font-mono text-[10px] text-zinc-400 uppercase">
-              <Flame className="h-3 w-3 text-amber-400" />
-              Streak
-            </span>
-            <p
-              className={cn(
-                "mt-0.5 font-mono text-2xl font-extrabold leading-tight",
-                theme.secondaryAccent
-              )}
-            >
-              {data.longestStreak.days}d
-            </p>
-          </div>
-        </div>
-
-        {/* Top Languages + Top Repo */}
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <div className={cn("rounded-xl border p-2.5", theme.tileBg)}>
-            <span className="font-mono text-[10px] text-zinc-400 uppercase">
-              Top Stack
-            </span>
-            <div className="mt-1.5 space-y-1">
-              {topLangs.length > 0 ? (
-                topLangs.map((lang) => (
-                  <div
-                    key={lang.name}
-                    className="flex items-center justify-between text-[11px]"
-                  >
-                    <span className="flex items-center gap-1.5 truncate text-zinc-200">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: lang.color }}
-                      />
-                      <span className="truncate">{lang.name}</span>
-                    </span>
-                    <span className="font-mono text-zinc-400">
-                      {lang.percentage}%
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <span className="text-[11px] text-zinc-500">—</span>
-              )}
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              "flex flex-col justify-between rounded-xl border p-2.5",
-              theme.tileBg
-            )}
-          >
-            <span className="font-mono text-[10px] text-zinc-400 uppercase">
-              Top Repo
-            </span>
-            {topRepo ? (
-              <div className="mt-1">
-                <p
-                  className={cn(
-                    "truncate font-mono text-xs font-bold",
-                    theme.primaryText
-                  )}
-                >
-                  {topRepo.name}
-                </p>
-                <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
-                  {topRepo.commits} commits · ★ {formatShortNumber(topRepo.stars)}
-                </p>
-              </div>
-            ) : (
-              <span className="text-[11px] text-zinc-500">No public repo</span>
-            )}
-          </div>
-        </div>
-
-        {/* Mini Heatmap */}
-        <div className={cn("mt-2.5 rounded-xl border p-2", theme.tileBg)}>
-          <div className="flex gap-[1.5px]">
-            {data.weeks.slice(0, 48).map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-1 flex-col gap-[1.5px]">
-                {week.contributionDays.map((day) => {
-                  const c = day.contributionCount;
-                  const cls =
-                    c === 0
-                      ? "bg-zinc-800/70"
-                      : c >= 8
-                        ? theme.heatActive
-                        : c >= 3
-                          ? theme.heatMid
-                          : theme.heatLow;
-                  return (
-                    <div
-                      key={day.date}
-                      className={cn("aspect-square w-full rounded-[1px]", cls)}
-                    />
-                  );
-                })}
-              </div>
+          {/* Format Toggle */}
+          <div className="inline-flex rounded border border-white/10 bg-zinc-900 p-0.5">
+            {(["9:16", "1:1"] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setFormat(fmt)}
+                className={cn(
+                  "rounded-sm px-1.5 py-0.5 transition-colors",
+                  format === fmt
+                    ? "bg-zinc-800 text-white"
+                    : "text-slate-500 hover:text-slate-300"
+                )}
+              >
+                {fmt}
+              </button>
             ))}
           </div>
         </div>
-
-        {/* Watermark */}
-        <div className="mt-3 flex items-center justify-between font-mono text-[10px] text-zinc-500">
-          <span className="flex items-center gap-1 font-semibold text-zinc-300">
-            <Terminal className={cn("h-3 w-3", theme.accentText)} />
-            gitwrap
-          </span>
-          <span>{data.activeDays} active days</span>
-        </div>
       </div>
 
+      {/* Exportable Artifact Card */}
+      <div
+        ref={cardRef}
+        className={cn(
+          "relative flex w-full flex-col justify-between overflow-hidden rounded-lg border font-mono shadow-2xl",
+          theme.bg,
+          theme.border,
+          format === "1:1" ? "aspect-square max-w-[360px]" : "max-w-[350px]"
+        )}
+      >
+        {artifactMode === "ide" && (
+          <div className="flex h-full flex-col justify-between p-3.5">
+            {/* Tab Header */}
+            <div
+              className={cn(
+                "flex items-center justify-between border-b pb-2 text-[10px]",
+                theme.border
+              )}
+            >
+              <span className={theme.keyText}>{data.user.login}.wrap.ts</span>
+              <span className={theme.addText}>v{data.year}.0</span>
+            </div>
+
+            {/* User + Archetype */}
+            <div className="mt-2.5 flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={proxiedAvatar}
+                alt={data.user.login}
+                crossOrigin="anonymous"
+                className="h-10 w-10 rounded-md border border-white/15 object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <p className={cn("truncate text-xs font-bold", theme.primaryText)}>
+                  {data.user.name}
+                </p>
+                <p className={cn("truncate text-[10px]", theme.keyText)}>
+                  @{data.user.login} · {data.archetype.title}
+                </p>
+              </div>
+            </div>
+
+            {/* Metrics Grid */}
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
+                <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                  contributions
+                </span>
+                <p className={cn("mt-0.5 text-xl font-extrabold", theme.numText)}>
+                  {formatNumber(data.totalContributions)}
+                </p>
+              </div>
+              <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
+                <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                  longest_streak
+                </span>
+                <p className={cn("mt-0.5 text-xl font-extrabold", theme.addText)}>
+                  {data.longestStreak.days}d
+                </p>
+              </div>
+            </div>
+
+            {/* Stack + Top Repo */}
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
+              <div className={cn("rounded-md border p-2", theme.surface, theme.border)}>
+                <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                  top_stack
+                </span>
+                <div className="mt-1 space-y-0.5">
+                  {topLangs.length > 0 ? (
+                    topLangs.map((lang) => (
+                      <div key={lang.name} className="flex justify-between">
+                        <span className={cn("truncate", theme.primaryText)}>
+                          {lang.name}
+                        </span>
+                        <span className={theme.numText}>{lang.percentage}%</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className={theme.commentText}>—</span>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "flex flex-col justify-between rounded-md border p-2",
+                  theme.surface,
+                  theme.border
+                )}
+              >
+                <span className={cn("text-[9px] uppercase", theme.commentText)}>
+                  top_repo
+                </span>
+                {topRepo ? (
+                  <div className="mt-1">
+                    <p className={cn("truncate font-bold", theme.keyText)}>
+                      {topRepo.name}
+                    </p>
+                    <p className={cn("text-[9px]", theme.commentText)}>
+                      +{topRepo.commits} · ★{formatShortNumber(topRepo.stars)}
+                    </p>
+                  </div>
+                ) : (
+                  <span className={theme.commentText}>none</span>
+                )}
+              </div>
+            </div>
+
+            {/* Mini Heatmap */}
+            <div className={cn("mt-2 rounded-md border p-1.5", theme.surface, theme.border)}>
+              <div className="flex gap-[1.5px]">
+                {data.weeks.slice(0, 46).map((week, wIdx) => (
+                  <div key={wIdx} className="flex flex-1 flex-col gap-[1.5px]">
+                    {week.contributionDays.map((day) => {
+                      const c = day.contributionCount;
+                      const cls =
+                        c === 0
+                          ? "bg-zinc-800/70"
+                          : c >= 8
+                            ? theme.heatActive
+                            : c >= 3
+                              ? theme.heatMid
+                              : theme.heatLow;
+                      return (
+                        <div
+                          key={day.date}
+                          className={cn("aspect-square w-full rounded-[1px]", cls)}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Comment + Footer */}
+            <div className="mt-2">
+              <p className={cn("truncate text-[9px]", theme.commentText)}>
+                {comment}
+              </p>
+              <div className="mt-1.5 flex items-center justify-between text-[9px]">
+                <span className={cn("flex items-center gap-1 font-bold", theme.addText)}>
+                  <Terminal className="h-2.5 w-2.5" />
+                  gitwrap
+                </span>
+                <span className={theme.commentText}>
+                  {data.activeDays} active days
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {artifactMode === "neofetch" && (
+          <div className="flex h-full flex-col justify-between p-3.5 text-[10px]">
+            <div className={cn("border-b pb-1.5 text-[10px]", theme.border, theme.commentText)}>
+              $ neofetch --github @{data.user.login}
+            </div>
+
+            <div className="my-auto flex items-center gap-3 py-2">
+              {/* Left Avatar Block */}
+              <div className="flex shrink-0 flex-col items-center gap-1.5">
+                <div className={cn("rounded-md border p-1", theme.border, theme.surface)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proxiedAvatar}
+                    alt={data.user.login}
+                    crossOrigin="anonymous"
+                    className="h-20 w-20 rounded-sm object-cover"
+                  />
+                </div>
+                <span className={cn("text-[9px]", theme.addText)}>
+                  [{data.tier.label}]
+                </span>
+              </div>
+
+              {/* Right Sysinfo */}
+              <div className="min-w-0 flex-1 space-y-1 leading-tight">
+                <p className={cn("truncate font-bold", theme.addText)}>
+                  {data.user.login}
+                  <span className={theme.primaryText}>@github</span>
+                </p>
+                <p className={theme.commentText}>----------------</p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Year:</span>{" "}
+                  <span className={theme.numText}>{data.year}</span>
+                </p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Contribs:</span>{" "}
+                  <span className={theme.numText}>
+                    {formatNumber(data.totalContributions)}
+                  </span>
+                </p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Streak:</span>{" "}
+                  <span className={theme.addText}>{data.longestStreak.days} days</span>
+                </p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Top Stack:</span>{" "}
+                  <span className={theme.primaryText}>
+                    {topLangs.map((l) => l.name).join(", ") || "—"}
+                  </span>
+                </p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Top Repo:</span>{" "}
+                  <span className={theme.primaryText}>
+                    {topRepo ? topRepo.name : "—"}
+                  </span>
+                </p>
+                <p className="truncate">
+                  <span className={theme.keyText}>Class:</span>{" "}
+                  <span className={theme.primaryText}>{data.archetype.title}</span>
+                </p>
+              </div>
+            </div>
+
+            {/* 8-color Terminal Palette Bar */}
+            <div>
+              <p className={cn("mb-2 truncate text-[9px]", theme.commentText)}>
+                {comment}
+              </p>
+              <div className="flex items-center justify-between">
+                <div className="flex gap-1">
+                  {PALETTE_SWATCHES.map((sw, i) => (
+                    <span key={i} className={cn("h-2.5 w-4 rounded-[1px]", sw)} />
+                  ))}
+                </div>
+                <span className={cn("text-[9px]", theme.commentText)}>
+                  gitwrap
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {artifactMode === "diff" && (
+          <div className="flex h-full flex-col justify-between p-3.5 text-[10px]">
+            {/* Release Header */}
+            <div
+              className={cn(
+                "flex items-center justify-between border-b pb-2",
+                theme.border
+              )}
+            >
+              <span className={cn("font-bold", theme.primaryText)}>
+                CHANGELOG v{data.year}.0.0
+              </span>
+              <span className={theme.keyText}>@{data.user.login}</span>
+            </div>
+
+            {/* Diff Stat Lines */}
+            <div className="my-auto space-y-1.5 py-2">
+              <p className={theme.commentText}>
+                diff --git a/{data.year - 1} b/{data.year}
+              </p>
+              <p className={theme.addText}>
+                + {formatNumber(data.totalContributions)} total_contributions
+              </p>
+              <p className={theme.addText}>
+                + {data.activeDays} active_days ({data.activeDaysPercentage}%)
+              </p>
+              <p className={theme.addText}>
+                + {data.longestStreak.days}d longest_streak
+              </p>
+              <p className={theme.addText}>
+                + {data.pullRequests} pull_requests | +{data.reviews} reviews
+              </p>
+
+              {/* Language Diff Bars */}
+              <div className={cn("mt-2 border-t pt-2", theme.border)}>
+                <p className={cn("mb-1", theme.commentText)}>
+                  {`# language_dna --stat`}
+                </p>
+                {topLangs.length > 0 ? (
+                  topLangs.map((lang) => (
+                    <div
+                      key={lang.name}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className={cn("w-20 truncate", theme.primaryText)}>
+                        {lang.name}
+                      </span>
+                      <span className={theme.addText}>
+                        {renderDiffBar(lang.percentage)}
+                      </span>
+                      <span className={theme.numText}>{lang.percentage}%</span>
+                    </div>
+                  ))
+                ) : (
+                  <span className={theme.commentText}>0 files changed</span>
+                )}
+              </div>
+
+              {topRepo && (
+                <p className={cn("pt-1 truncate", theme.keyText)}>
+                  * top_repo: {topRepo.fullName} (+{topRepo.commits})
+                </p>
+              )}
+            </div>
+
+            {/* Commit-Hash Footer */}
+            <div className={cn("border-t pt-2", theme.border)}>
+              <p className={cn("mb-1 truncate text-[9px]", theme.commentText)}>
+                {comment}
+              </p>
+              <div className="flex items-center justify-between text-[9px]">
+                <span className={theme.numText}>
+                  commit {data.year}a9f · {data.archetype.badgeLabel}
+                </span>
+                <span className={theme.addText}>gitwrap</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Terminal Toast */}
+      {toast && (
+        <div className="mt-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-300">
+          <Check className="mr-1.5 inline h-3 w-3" />
+          {toast}
+        </div>
+      )}
+
       {/* Action Bar */}
-      <div className="mt-3 flex w-full max-w-[360px] flex-col gap-2">
+      <div className="mt-2.5 flex w-full max-w-[360px] flex-col gap-1.5 font-mono">
         <button
           type="button"
           onClick={handleDownload}
           disabled={exporting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 shadow-lg transition-all hover:brightness-110 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
         >
           {exporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" />
           )}
-          <span>{exporting ? "Rendering PNG..." : "Download PNG"}</span>
+          <span>{exporting ? "rendering 3x png..." : "download_png()"}</span>
         </button>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800"
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200 transition hover:border-cyan-400/40 hover:text-cyan-300"
           >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>Copy Link</span>
-              </>
-            )}
+            <Copy className="h-3 w-3" />
+            <span>Copy Link</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyReadme}
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200 transition hover:border-emerald-400/40 hover:text-emerald-300"
+          >
+            <FileCode2 className="h-3 w-3" />
+            <span>README.md</span>
           </button>
 
           <a
             href={xShareHref}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800"
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-white/10 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200 transition hover:border-amber-400/40 hover:text-amber-300"
           >
-            <Share2 className="h-3.5 w-3.5" />
+            <Share2 className="h-3 w-3" />
             <span>Share X</span>
-          </a>
-
-          <a
-            href={linkedInHref}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>LinkedIn</span>
           </a>
         </div>
       </div>

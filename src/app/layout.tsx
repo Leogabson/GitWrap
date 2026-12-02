@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,19 +7,19 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
   title: "Gitwrap — Your Year in Code, Wrapped",
   description:
-    "Generate an interactive, Spotify Wrapped-style year-in-review for any public GitHub profile. No sign-in required.",
+    "Generate an interactive, dev-native year-in-review for any public GitHub profile. No sign-in required.",
   openGraph: {
     title: "Gitwrap — Your Year in Code, Wrapped",
     description:
-      "An animated, story-driven breakdown of your GitHub coding year with a shareable Bento summary card.",
+      "An animated, IDE-styled breakdown of your GitHub coding year with neofetch, git diff, and bento artifacts.",
     type: "website",
   },
   twitter: {
@@ -38,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full bg-[#09090B] text-zinc-50 font-sans selection:bg-emerald-500/30 selection:text-emerald-200">
         {children}
