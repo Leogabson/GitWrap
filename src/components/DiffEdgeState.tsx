@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, GitCompare, Terminal, UserX } from "lucide-react";
+import { ArrowLeft, GitCompare, UserX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GitwrapIcon } from "@/components/GitwrapLogo";
 import { parseGitHubInput } from "@/lib/github";
 import type { SupportedYear } from "@/lib/types";
 
@@ -51,7 +52,7 @@ export function DiffEdgeState({
       <div className="relative z-10 w-full max-w-lg rounded-lg border border-white/10 bg-zinc-950 p-6 font-mono shadow-2xl">
         <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3 text-xs text-slate-400">
           <span className="flex items-center gap-2 text-cyan-400">
-            <Terminal className="h-3.5 w-3.5 text-emerald-400" />
+            <GitwrapIcon size={16} />
             git diff @{userA}..@{userB}
           </span>
           <span>{year}</span>

@@ -9,11 +9,11 @@ import {
   GitCompare,
   Loader2,
   Share2,
-  Terminal,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
+import { GitwrapLogo } from "@/components/GitwrapLogo";
 import { parseGitHubInput } from "@/lib/github";
 import type { GitWrapData, ToneMode } from "@/lib/types";
 import { cn, formatNumber, formatShortNumber, getSlideComment } from "@/lib/utils";
@@ -421,10 +421,10 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 {comment}
               </p>
               <div className="mt-1.5 flex items-center justify-between text-[9px]">
-                <span className={cn("flex items-center gap-1 font-bold", theme.addText)}>
-                  <Terminal className="h-2.5 w-2.5" />
-                  gitwrap
-                </span>
+                <GitwrapLogo
+                  size={13}
+                  textClassName={cn("text-[9px]", theme.addText)}
+                />
                 <span className={theme.commentText}>
                   {data.activeDays} active days
                 </span>
@@ -507,9 +507,10 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                     <span key={i} className={cn("h-2.5 w-4 rounded-[1px]", sw)} />
                   ))}
                 </div>
-                <span className={cn("text-[9px]", theme.commentText)}>
-                  gitwrap
-                </span>
+                <GitwrapLogo
+                  size={12}
+                  textClassName={cn("text-[9px]", theme.commentText)}
+                />
               </div>
             </div>
           </div>
@@ -589,7 +590,10 @@ export function SummaryCardSlide({ data, mode }: SlideProps) {
                 <span className={theme.numText}>
                   commit {data.year}a9f · {data.archetype.badgeLabel}
                 </span>
-                <span className={theme.addText}>gitwrap</span>
+                <GitwrapLogo
+                  size={12}
+                  textClassName={cn("text-[9px]", theme.addText)}
+                />
               </div>
             </div>
           </div>

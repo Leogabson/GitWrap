@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { GitwrapLogo } from "@/components/GitwrapLogo";
 
 const STATUS_LINES = [
   "Counting your midnight commits...",
@@ -43,8 +43,8 @@ export function LoadingTerminal({ username, year }: LoadingTerminalProps) {
       >
         <div className="mb-5 flex items-center justify-between border-b border-zinc-800/80 pb-3">
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-            <Terminal className="h-4 w-4 text-emerald-400" />
-            <span>gitwrap@{year}</span>
+            <GitwrapLogo size={16} textClassName="text-xs text-zinc-200" />
+            <span className="text-emerald-400">@{year}</span>
           </div>
           <div className="flex gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-zinc-700" />

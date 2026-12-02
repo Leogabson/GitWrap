@@ -7,10 +7,10 @@ import {
   Copy,
   GitBranch,
   Home,
-  Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { GitwrapIcon } from "@/components/GitwrapLogo";
 import type { GitWrapData, ToneMode } from "@/lib/types";
 import { cn, formatNumber, formatShortNumber } from "@/lib/utils";
 
@@ -169,8 +169,8 @@ export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
             >
               <Home className="h-3.5 w-3.5" />
             </Link>
-            <div className="flex min-w-0 items-center gap-1.5 truncate">
-              <Terminal className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <div className="flex min-w-0 items-center gap-2 truncate">
+              <GitwrapIcon size={18} />
               <span className="truncate text-slate-300">
                 $ git diff --stat{" "}
                 <span className="text-cyan-400">@{userA.user.login}</span>..

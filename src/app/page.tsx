@@ -1,9 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, GitBranch, GitCompare, Terminal } from "lucide-react";
+import { ArrowRight, GitBranch, GitCompare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GitwrapLogo } from "@/components/GitwrapLogo";
 import { LoadingTerminal } from "@/components/LoadingTerminal";
 import { parseGitHubInput, SUPPORTED_YEARS } from "@/lib/github";
 import type { SupportedYear } from "@/lib/types";
@@ -75,19 +76,18 @@ export default function HomePage() {
       <div className="pointer-events-none absolute bottom-0 right-1/4 h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-[140px]" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center text-center">
-        {/* IDE Path Pill */}
+        {/* Brand Lockup Pill */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="mb-7 inline-flex items-center gap-2 rounded-md border border-white/10 bg-zinc-950/90 px-3.5 py-1.5 font-mono text-xs text-slate-400"
+          className="mb-7 inline-flex items-center gap-2.5 rounded-md border border-white/10 bg-zinc-950/90 px-3.5 py-1.5 font-mono text-xs text-slate-400"
         >
-          <Terminal className="h-3.5 w-3.5 text-emerald-400" />
-          <span>
-            <span className="text-emerald-400">~/gitwrap</span>{" "}
-            <span className="text-slate-600">|</span> no-oauth{" "}
-            <span className="text-slate-600">|</span> public-graphql
-          </span>
+          <GitwrapLogo size={18} textClassName="text-xs text-emerald-400" />
+          <span className="text-slate-600">|</span>
+          <span>no-oauth</span>
+          <span className="text-slate-600">|</span>
+          <span>public-graphql</span>
         </motion.div>
 
         {/* Headline */}
