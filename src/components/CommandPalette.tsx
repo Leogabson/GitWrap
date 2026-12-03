@@ -21,6 +21,7 @@ const SUGGESTIONS = [
   { cmd: "whatsapp", desc: "Share card to WhatsApp" },
   { cmd: "x", desc: "Share card to X" },
   { cmd: "compare @leerob", desc: "Run git diff vs @leerob" },
+  { cmd: "star", desc: "★ Star Leogabson/GitWrap on GitHub" },
 ];
 
 export function CommandPalette({
@@ -72,6 +73,8 @@ export function CommandPalette({
       "copy link",
       "whatsapp",
       "x",
+      "star",
+      "github",
     ];
     if (valid.includes(trimmed)) {
       onCommand(trimmed);

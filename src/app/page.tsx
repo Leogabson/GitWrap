@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, GitBranch, GitCompare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { GitwrapLogo } from "@/components/GitwrapLogo";
 import { LoadingTerminal } from "@/components/LoadingTerminal";
 import { parseGitHubInput, SUPPORTED_YEARS } from "@/lib/github";
@@ -79,6 +80,17 @@ export default function HomePage() {
       <div className="bg-dot-matrix pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_82%)]" />
       <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[680px] -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[140px]" />
       <div className="pointer-events-none absolute bottom-0 right-1/4 h-[320px] w-[320px] rounded-full bg-cyan-500/10 blur-[140px]" />
+
+      {/* Top Navigation Bar */}
+      <header className="absolute inset-x-0 top-0 z-20 mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+        <GitwrapLogo size={20} textClassName="text-sm text-zinc-100" />
+        <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1 rounded-md border border-[#27272A] bg-[#121215] px-2 py-1.5 font-mono text-[11px] text-slate-400 sm:inline-flex">
+            ⌘K
+          </span>
+          <GitHubStarButton variant="navbar" />
+        </div>
+      </header>
 
       <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center text-center">
         {/* Brand Lockup Pill */}

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
+import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { GitwrapLogo } from "@/components/GitwrapLogo";
 import { ShareBar } from "@/components/ShareBar";
 import { parseGitHubInput } from "@/lib/github";
@@ -783,6 +784,8 @@ export function SummaryCardSlide({
             <span>Challenge / Diff</span>
           </button>
         </div>
+
+        <GitHubStarButton variant="banner" className="mt-0.5" />
       </div>
 
       {/* Challenge / Diff Modal */}

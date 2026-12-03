@@ -165,6 +165,14 @@ export function StoryPlayer({ data }: StoryPlayerProps) {
         navigator.clipboard?.writeText(url).catch(() => {});
         return;
       }
+      if (cmd === "star" || cmd === "github") {
+        window.open(
+          "https://github.com/Leogabson/GitWrap",
+          "_blank",
+          "noopener,noreferrer"
+        );
+        return;
+      }
       if (cmd === "copy image" || cmd === "whatsapp" || cmd === "x") {
         skipToSummary();
       }

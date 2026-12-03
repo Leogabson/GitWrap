@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { GitHubStarButton } from "@/components/GitHubStarButton";
 import { GitwrapIcon } from "@/components/GitwrapLogo";
 import { ShareBar } from "@/components/ShareBar";
 import type { GitWrapData, ToneMode } from "@/lib/types";
@@ -191,7 +192,9 @@ export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <GitHubStarButton variant="navbar" />
+
             {/* --hype / --roast toggle */}
             <div
               role="group"
@@ -554,6 +557,7 @@ export function DiffComparisonView({ userA, userB }: DiffComparisonViewProps) {
           }}
           onToast={showToast}
         />
+        <GitHubStarButton variant="banner" />
       </div>
     </main>
   );
